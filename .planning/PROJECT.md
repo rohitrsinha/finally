@@ -1,0 +1,97 @@
+# FinAlly — AI Trading Workstation
+
+## What This Is
+
+FinAlly (Finance Ally) is a visually stunning, single-container AI trading workstation: it streams live (simulated or real) market data, lets the user trade a $10,000 simulated portfolio with instant market orders, and includes an LLM chat copilot that analyzes positions and executes trades and watchlist changes through natural language. It looks and feels like a modern Bloomberg terminal with an AI copilot. It is the capstone project for an agentic AI coding course, built entirely by coding agents, and is demoed by running one Docker command and opening `http://localhost:8000`.
+
+## Core Value
+
+**The live terminal feel: prices stream smoothly at ~500ms ticks with green/red flashes, progressively-filling sparklines, and a live-updating header — no jank.** If everything else is rough, the streaming terminal must look and feel alive and professional.
+
+## Requirements
+
+### Validated
+
+- ✓ Market data subsystem: `MarketDataSource` ABC with GBM simulator (correlated moves, shock events, seeded RNG) and Massive (Polygon.io) REST poller, selected by `MASSIVE_API_KEY` — existing (`backend/app/market/`, PR #7)
+- ✓ Thread-safe in-memory `PriceCache` with version counter, previous price, and daily reference price (`day_change`, `day_change_percent`) — existing
+- ✓ SSE endpoint factory `create_stream_router()` for `GET /api/stream/prices` (named `prices` events, `id:` lines, `retry: 1000`, 15s `: ping` heartbeat) — existing (not yet mounted in an app)
+- ✓ `normalize_ticker()` shared ticker validation — existing
+- ✓ 155 backend unit tests for market data, 99% coverage — existing
+
+### Active
+
+- [ ] FastAPI app entry point (lifespan starts market source + 30s snapshot task, mounts SSE router, REST routes, and static frontend on port 8000)
+- [ ] SQLite persistence at `db/finally.db` with lazy init + seeding (schema per PLAN.md §7, all tables carry `user_id="default"`)
+- [ ] Portfolio: market-order trade execution (buy/sell, fractional shares, cash/share validation), positions with avg cost, unrealized P&L, total value
+- [ ] Portfolio snapshots every 30s and after each trade; history endpoint for P&L chart
+- [ ] Watchlist CRUD (API + keeps market data source tickers in sync); seeded with 10 default tickers
+- [ ] LLM chat: LiteLLM → OpenRouter `openrouter/openai/gpt-oss-120b` via Cerebras (cerebras-inference skill), structured output `{message, trades, watchlist_changes}`, auto-execution with validation errors reported back, history in `chat_messages`
+- [ ] `LLM_MOCK=true` deterministic mock responses for tests
+- [ ] Health endpoint `GET /api/health`
+- [ ] Next.js TypeScript static-export frontend with Tailwind dark theme: watchlist with price flashes + sparklines + daily change %, main chart for selected ticker, portfolio heatmap (treemap), P&L chart, positions table, trade bar, collapsible AI chat panel with inline action confirmations, header with live total value / cash / connection status dot
+- [ ] Multi-stage Dockerfile (Node 20 → Python 3.12 + uv), named volume for SQLite, optional docker-compose.yml
+- [ ] Start/stop scripts: `scripts/start_mac.sh`, `stop_mac.sh`, `start_windows.ps1`, `stop_windows.ps1` (idempotent)
+- [ ] Backend unit tests (portfolio, LLM parsing/validation, API routes) and frontend unit tests (rendering, flash, watchlist, calculations, chat)
+- [ ] Playwright E2E suite in `test/` with `docker-compose.test.yml`, run with `LLM_MOCK=true` (scenarios per PLAN.md §12)
+
+### Out of Scope
+
+- Authentication / multi-user — single-user by design; `user_id="default"` keeps the door open
+- Limit orders, order book, partial fills, fees — market orders only keeps portfolio math simple
+- WebSockets — SSE is sufficient for one-way push
+- Token-by-token chat streaming — Cerebras is fast enough; a loading indicator suffices
+- Trade confirmation dialogs — deliberate: fake money, fluid agentic demo
+- Cloud deployment (App Runner/Render, Terraform) — stretch goal, not part of this milestone (would need a shared-token guard)
+- Postgres / separate DB server — SQLite is self-contained and zero-config
+
+## Context
+
+- **Brownfield:** Only `backend/app/market/` is implemented. `backend/app/{api,db,llm,services}/` are empty stub packages (stale `.pyc` only — clean before scaffolding). `frontend/` is empty. `test/` contains committed Playwright `node_modules`/report artifacts but no specs — should be untracked and replaced with a real `package.json` + specs.
+- **Codebase map:** `.planning/codebase/` (ARCHITECTURE, STACK, CONVENTIONS, CONCERNS, TESTING, STRUCTURE, INTEGRATIONS).
+- **Spec contract:** `planning/PLAN.md` is the locked contract. Market data details: `planning/MARKET_DATA_SUMMARY.md`, `planning/MARKET_DATA_DESIGN.md` (includes guidance on how watchlist/trade/portfolio routes should use the market layer).
+- **Market layer contracts to honor:** read prices only from `PriceCache` (never the source); always call `normalize_ticker()` on user/LLM tickers; use router factories, not module-level routers; one `PriceCache` instance created by the app; client must use `EventSource.addEventListener("prices", ...)` (named events, not `onmessage`).
+- **Backend conventions:** uv project, Python 3.12, ruff (`E,F,I,N,W`, line length 100), pytest + pytest-asyncio auto mode, tests in `backend/tests/` mirroring `app/`.
+- **Demo context:** The live demo uses a real `OPENROUTER_API_KEY` in `.env`; `LLM_MOCK` is for tests/CI only. Success = course demo ready: one Docker command, impressive streaming terminal, trades, and AI executing trades via chat.
+- **Agents coordinate via files** in `planning/` and `.planning/`.
+
+## Constraints
+
+- **Tech stack**: FastAPI + uv (Python 3.12), Next.js TypeScript static export (`output: 'export'`), Tailwind, SQLite, SSE, LiteLLM → OpenRouter (Cerebras) — locked by PLAN.md
+- **Deployment**: Single Docker container, single port 8000, same-origin `/api/*` (no CORS) — students run one command
+- **Persistence**: SQLite file at `db/finally.db`, volume-mounted (`finally-data:/app/db`)
+- **LLM**: model `openrouter/openai/gpt-oss-120b` with Cerebras provider, structured outputs, via the cerebras-inference skill
+- **Visual design**: dark theme (`#0d1117`/`#1a1a2e`, no pure black), accent yellow `#ecad0a`, blue primary `#209dd7`, purple secondary `#753991` for submit buttons; desktop-first, functional on tablet
+- **Charts**: canvas-based library preferred (Lightweight Charts or Recharts) for performance
+- **Performance**: UI must stay smooth under ~500ms SSE ticks for all watched tickers (core value)
+- **Security**: No auth — localhost use only
+
+## Key Decisions
+
+| Decision | Rationale | Outcome |
+|----------|-----------|---------|
+| Build the full PLAN.md spec in v1 (incl. E2E + Windows scripts) | User wants the complete capstone deliverable | — Pending |
+| PLAN.md is the locked contract; agents fill details within it | Avoid scope drift; spec is already detailed | — Pending |
+| "Done" = course demo ready (not production hardening or cloud) | Demo is the goal; cloud deploy is a stretch goal | — Pending |
+| Core value = smooth live price streaming / terminal feel | User priority when trade-offs arise | — Pending |
+| Real OpenRouter key for demo; LLM_MOCK only for tests | Real AI behaviour is the demo; mock keeps tests deterministic | — Pending |
+| Reuse existing market data layer as-is | Complete, 155 tests, 99% coverage | ✓ Good |
+
+## Evolution
+
+This document evolves at phase transitions and milestone boundaries.
+
+**After each phase transition** (via `/gsd-transition`):
+1. Requirements invalidated? → Move to Out of Scope with reason
+2. Requirements validated? → Move to Validated with phase reference
+3. New requirements emerged? → Add to Active
+4. Decisions to log? → Add to Key Decisions
+5. "What This Is" still accurate? → Update if drifted
+
+**After each milestone** (via `/gsd:complete-milestone`):
+1. Full review of all sections
+2. Core Value check — still the right priority?
+3. Audit Out of Scope — reasons still valid?
+4. Update Context with current state
+
+---
+*Last updated: 2026-11-23 after initialization*
