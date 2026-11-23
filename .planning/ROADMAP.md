@@ -1,0 +1,76 @@
+# Roadmap: FinAlly — AI Trading Workstation
+
+## Overview
+
+Vertical MVP: each phase ships an end-to-end slice (backend + frontend) so a working app exists from Phase 1. Phase 1 delivers the core value (the live streaming terminal) as a running app. Phase 2 adds trading and portfolio visuals. Phase 3 adds the AI copilot, which reuses the Phase 2 trade service. Phase 4 packages everything into a single Docker image with scripts and a Playwright E2E suite.
+
+## Phases
+
+- [ ] **Phase 1: Live Streaming Terminal** - Cleanup, SQLite, FastAPI shell with SSE, watchlist API, and a dark frontend with flashing prices, sparklines, main chart and header
+- [ ] **Phase 2: Trading & Portfolio** - Market-order trading, positions, snapshots, trade bar, positions table, heatmap and P&L chart
+- [ ] **Phase 3: AI Chat Copilot** - LLM chat (mock first, then real gpt-oss-120b) that auto-executes trades and watchlist changes, with the docked chat panel and unit tests
+- [ ] **Phase 4: Packaging & E2E** - Final multi-stage Dockerfile, volume persistence, start/stop scripts (mac and Windows), Playwright E2E suite
+
+## Phase Details
+
+### Phase 1: Live Streaming Terminal
+**Goal**: User opens http://localhost:8000 (running via uvicorn, with a skeleton Dockerfile proving the single-image path) and sees a smooth, live, dark terminal with a streaming watchlist they can edit
+**Mode:** mvp
+**Depends on**: Nothing (first phase)
+**Requirements**: FND-01, FND-02, DB-01, DB-02, DB-03, APP-01, APP-02, APP-03, WATCH-01, WATCH-02, WATCH-03, WATCH-04, WATCH-05, UI-01, UI-02, UI-03, UI-04, UI-05, UI-06, UI-07, UI-10
+**Success Criteria** (what must be TRUE):
+  1. On a fresh start the page shows 10 default tickers with live prices, daily change %, and sparklines that fill in progressively, with prices flashing green/red and fading over ~500ms on every change
+  2. The header shows cash ($10,000 on a fresh DB), total portfolio value, and a connection dot that goes green/yellow/red as the stream connects, reconnects, or drops, with no flash storm on reconnect and no NaN or $0.00 flicker while loading
+  3. Clicking a ticker shows a larger price chart for it in the main chart area (first ticker by default)
+  4. User can add and remove watchlist tickers from the UI; changes persist across a server restart, and a newly added ticker starts streaming (or shows a pending state if no price exists)
+  5. `GET /api/health` returns healthy, unknown `/api/*` paths return JSON 404, and the stream stays smooth with only changed rows re-rendering
+**Plans**: TBD
+**UI hint**: yes
+
+### Phase 2: Trading & Portfolio
+**Goal**: User can buy and sell shares at the live price and watch their portfolio, positions, and P&L update in real time
+**Mode:** mvp
+**Depends on**: Phase 1
+**Requirements**: PORT-01, PORT-02, PORT-03, PORT-04, PORT-05, PORT-06, PORT-07, PORT-08, UI-08, UI-09, VIS-01, VIS-02
+**Success Criteria** (what must be TRUE):
+  1. User enters ticker and quantity (fractional allowed) in the trade bar, clicks Buy or Sell, and the order fills instantly with no confirmation; cash and header total update, and the position appears, updates, or disappears when fully sold
+  2. Invalid trades (insufficient cash, insufficient shares, no price, non-positive or absurd quantity) show a clear inline error and change nothing
+  3. The positions table shows ticker, quantity, avg cost, current price, unrealized P&L, and % change, updating live with the price stream
+  4. The heatmap shows positions sized by weight and colored green/red by P&L (with an empty state), and the P&L chart shows portfolio value over time from the $10,000 baseline, gaining a point after each trade and every 30 seconds
+**Plans**: TBD
+**UI hint**: yes
+
+### Phase 3: AI Chat Copilot
+**Goal**: User can chat with FinAlly, which analyzes the portfolio and executes trades and watchlist changes on request, with results shown inline
+**Mode:** mvp
+**Depends on**: Phase 2
+**Requirements**: CHAT-01, CHAT-02, CHAT-03, CHAT-04, CHAT-05, CHAT-06, CHAT-07, CHAT-08, AIUI-01, AIUI-02, AIUI-03, AIUI-04, TEST-01, TEST-02
+**Success Criteria** (what must be TRUE):
+  1. User opens a docked, collapsible chat panel, sends a message (typed or via a suggestion chip), sees a loading indicator, then gets a complete response; history is restored after a page reload
+  2. Asking the AI to buy or sell shares or add or remove a ticker executes it automatically, and each action appears inline as a success or failure with its reason (for example insufficient cash)
+  3. After a chat action, the portfolio, positions, watchlist, heatmap, and P&L chart refresh without a page reload
+  4. Malformed or invalid LLM output yields a user-visible message, never a server error, and with `LLM_MOCK=true` responses are deterministic (including a trade, a watchlist change, and a failure path) without calling OpenRouter
+  5. With a real `OPENROUTER_API_KEY`, gpt-oss-120b via OpenRouter/Cerebras returns structured `{message, trades, watchlist_changes}` that is parsed and executed correctly; backend and frontend unit tests pass
+**Plans**: TBD
+**UI hint**: yes
+**Research flag**: Spike first on structured-output (`response_format`) support for gpt-oss-120b via OpenRouter/Cerebras using the cerebras skill and about 20 live prompts. Keep a fallback JSON parse.
+
+### Phase 4: Packaging & E2E
+**Goal**: Anyone can launch the whole app with one command and the full flow is verified end to end
+**Mode:** mvp
+**Depends on**: Phase 3
+**Requirements**: OPS-01, OPS-02, OPS-03, OPS-04, OPS-05, TEST-03
+**Success Criteria** (what must be TRUE):
+  1. `docker run -v finally-data:/app/db -p 8000:8000 --env-file .env finally` (or `scripts/start_mac.sh`) serves the full app on port 8000, using the simulator when `MASSIVE_API_KEY` is empty, and `.env.example` documents all three variables
+  2. Running the start script repeatedly is safe; the stop script removes the container but keeps the volume, so cash, positions, watchlist, and chat survive a restart; Windows PowerShell scripts behave the same
+  3. `docker-compose.test.yml` runs the Playwright suite with `LLM_MOCK=true` and passes: fresh start (10 tickers, $10k, streaming), watchlist add/remove, buy, sell, heatmap and P&L chart rendering, mocked AI chat trade shown inline, and SSE reconnection
+**Plans**: TBD
+
+## Progress
+
+| Phase | Plans Complete | Status | Completed |
+|-------|----------------|--------|-----------|
+| 1. Live Streaming Terminal | 0/TBD | Not started | - |
+| 2. Trading & Portfolio | 0/TBD | Not started | - |
+| 3. AI Chat Copilot | 0/TBD | Not started | - |
+| 4. Packaging & E2E | 0/TBD | Not started | - |
