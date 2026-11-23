@@ -1,0 +1,153 @@
+# Requirements: FinAlly — AI Trading Workstation
+
+**Defined:** 2026-11-23
+**Core Value:** The live terminal feel: prices stream smoothly at ~500ms ticks with green/red flashes, progressively-filling sparklines, and a live-updating header — no jank.
+
+**Contract:** `planning/PLAN.md` is locked. Requirements below implement it; deviations are listed explicitly under "Recorded Deviations".
+
+## v1 Requirements
+
+### Foundation & Cleanup
+
+- [ ] **FND-01**: Repo is clean for scaffolding — committed `test/node_modules`, `test/playwright-report`, `test/test-results` are untracked; stale `__pycache__`-only stub packages are removed; `.dockerignore` exists
+- [ ] **FND-02**: `PriceCache` bumps its version once per simulator step (batched update), so every SSE frame reflects a single consistent step — regression tests written first, existing 155 market tests still pass
+
+### Persistence
+
+- [ ] **DB-01**: On startup the backend creates `db/finally.db` with the PLAN.md §7 schema (all tables carry `user_id="default"`) if missing or empty, with no manual migration step
+- [ ] **DB-02**: A fresh database is seeded with the default user (cash $10,000) and the 10 default watchlist tickers (AAPL, GOOGL, MSFT, AMZN, TSLA, NVDA, META, JPM, V, NFLX)
+- [ ] **DB-03**: Data (cash, positions, trades, watchlist, snapshots, chat) persists across container restarts via the volume-mounted SQLite file
+
+### Portfolio & Trading
+
+- [ ] **PORT-01**: User can buy shares of a ticker with a market order (`POST /api/portfolio/trade`) that fills instantly at the current cached price; cash decreases and the position (quantity, weighted avg cost) is created or updated
+- [ ] **PORT-02**: User can sell shares they own with a market order; cash increases, avg cost is unchanged, and the position row is removed when fully sold (no dust positions)
+- [ ] **PORT-03**: Fractional share quantities are supported; non-positive, non-finite, or absurd quantities are rejected
+- [ ] **PORT-04**: Trades are rejected with a clear error for insufficient cash, insufficient shares, or a ticker with no current price
+- [ ] **PORT-05**: Every executed trade is appended to the `trades` log
+- [ ] **PORT-06**: User can fetch the portfolio (`GET /api/portfolio`): cash, positions with current price and unrealized P&L ($ and %), total value
+- [ ] **PORT-07**: Portfolio value is snapshotted every 30 seconds by a background task and immediately after each trade
+- [ ] **PORT-08**: User can fetch portfolio value history (`GET /api/portfolio/history`) for the P&L chart
+
+### Watchlist
+
+- [ ] **WATCH-01**: User can view the watchlist with latest prices (`GET /api/watchlist`)
+- [ ] **WATCH-02**: User can add a ticker (`POST /api/watchlist`); it is normalized, persisted, and starts streaming prices
+- [ ] **WATCH-03**: User can remove a ticker (`DELETE /api/watchlist/{ticker}`)
+- [ ] **WATCH-04**: Tickers tracked by the market data source are the union of the watchlist and held positions, so a held-but-unwatched ticker keeps a live price for valuation
+- [ ] **WATCH-05**: Adding a ticker with no available price is allowed but shows a pending state; trading it is rejected until a price exists
+
+### Streaming & App Shell
+
+- [ ] **APP-01**: A single FastAPI app on port 8000 serves `/api/*` REST, `GET /api/stream/prices` SSE, and the static Next.js export, with unknown `/api/*` paths returning JSON 404
+- [ ] **APP-02**: `GET /api/health` returns a healthy status for Docker/E2E gating
+- [ ] **APP-03**: The SSE stream never stalls under load — no blocking DB or LLM calls on the event loop; shutdown does not hang on open SSE connections
+
+### AI Chat (Backend)
+
+- [ ] **CHAT-01**: User can send a chat message (`POST /api/chat`) and receive a complete JSON response with the assistant message and the actions executed
+- [ ] **CHAT-02**: The LLM call uses LiteLLM → OpenRouter `openrouter/openai/gpt-oss-120b` on Cerebras with structured output `{message, trades, watchlist_changes}`, with portfolio context (cash, positions + P&L, watchlist + live prices, total value) and recent history in the prompt
+- [ ] **CHAT-03**: Trades requested by the AI auto-execute through the same validation path as manual trades; each action's success or failure (with reason) is reported back individually
+- [ ] **CHAT-04**: Watchlist changes requested by the AI auto-execute and are reported back individually
+- [ ] **CHAT-05**: Malformed or invalid LLM output (bad JSON, null/invalid tickers, unknown sides) degrades gracefully to a user-visible message, never a 500
+- [ ] **CHAT-06**: User and assistant messages (with executed actions) are stored in `chat_messages`
+- [ ] **CHAT-07**: User can retrieve recent chat history (`GET /api/chat/history`) so the chat panel restores on page load
+- [ ] **CHAT-08**: With `LLM_MOCK=true`, chat returns deterministic mock responses (including a trade, a watchlist change, and a failure path) without calling OpenRouter
+
+### Frontend — Terminal Core
+
+- [ ] **UI-01**: User opens `http://localhost:8000` and sees a dark, dense, terminal-style layout (PLAN.md colors: `#0d1117`/`#1a1a2e`, accent `#ecad0a`, blue `#209dd7`, purple `#753991` submit buttons), desktop-first and functional on tablet
+- [ ] **UI-02**: Watchlist panel shows each ticker with current price, daily change %, and a sparkline that fills progressively from the SSE stream since page load
+- [ ] **UI-03**: Prices flash green on uptick / red on downtick, fading over ~500ms, re-triggering reliably on every change, with no flash storm on reconnect
+- [ ] **UI-04**: Streaming stays smooth at ~500ms ticks for all watched tickers — only changed rows re-render (single SSE connection feeding an external store)
+- [ ] **UI-05**: Header shows live-updating total portfolio value, cash balance, and a connection status dot (green connected / yellow reconnecting / red disconnected)
+- [ ] **UI-06**: Clicking a ticker in the watchlist shows a larger price-over-time chart for it in the main chart area (defaults to the first ticker)
+- [ ] **UI-07**: User can add and remove watchlist tickers from the UI
+- [ ] **UI-08**: Trade bar (ticker, quantity, buy, sell) executes market orders instantly with no confirmation dialog and shows inline errors
+- [ ] **UI-09**: Positions table shows ticker, quantity, avg cost, current price, unrealized P&L, and % change, updating live with prices
+- [ ] **UI-10**: Panels show sensible loading and empty states (no NaN or `$0.00` flashes on load)
+
+### Frontend — Portfolio Visuals & Chat
+
+- [ ] **VIS-01**: Portfolio heatmap (treemap) shows each position sized by portfolio weight and colored by P&L (green profit / red loss), with an empty state when no positions exist
+- [ ] **VIS-02**: P&L chart shows total portfolio value over time from snapshots, with the $10,000 starting baseline
+- [ ] **AIUI-01**: Docked, collapsible AI chat panel with message input, scrolling history (restored on load), and a loading indicator while awaiting the response
+- [ ] **AIUI-02**: Trades and watchlist changes executed by the AI appear inline in the chat as confirmations (success and failure with reason)
+- [ ] **AIUI-03**: After a chat action or manual trade, portfolio, positions, watchlist, and visuals refresh without a page reload
+- [ ] **AIUI-04**: Chat panel offers clickable suggestion chips (e.g. "Analyze my portfolio", "Buy 5 NVDA") that send a prompt
+
+### Packaging & Scripts
+
+- [ ] **OPS-01**: A multi-stage Dockerfile (Node 22 build stage → Python 3.12 + uv) produces a single image that serves the full app on port 8000
+- [ ] **OPS-02**: `docker run -v finally-data:/app/db -p 8000:8000 --env-file .env finally` starts the app with persistent data; optional `docker-compose.yml` wraps it
+- [ ] **OPS-03**: `scripts/start_mac.sh` / `stop_mac.sh` build-if-needed, run/stop the container idempotently, print the URL, and keep the volume on stop
+- [ ] **OPS-04**: `scripts/start_windows.ps1` / `stop_windows.ps1` provide the same behavior on Windows PowerShell
+- [ ] **OPS-05**: `.env.example` documents `OPENROUTER_API_KEY`, `MASSIVE_API_KEY`, `LLM_MOCK`; the app uses the simulator when `MASSIVE_API_KEY` is empty
+
+### Testing
+
+- [ ] **TEST-01**: Backend unit tests cover trade execution and P&L math (including edge cases: overselling, insufficient cash, selling at a loss, full close), LLM output parsing/validation, and API route status codes and shapes
+- [ ] **TEST-02**: Frontend unit tests cover component rendering with mock data, flash triggering, watchlist CRUD, portfolio calculations, and chat rendering/loading state
+- [ ] **TEST-03**: Playwright E2E suite in `test/` runs via `docker-compose.test.yml` with `LLM_MOCK=true` and covers: fresh start (10 tickers, $10k, streaming), watchlist add/remove, buy, sell, heatmap + P&L chart rendering, mocked AI chat trade shown inline, and SSE reconnection
+
+## v2 Requirements
+
+Deferred. Tracked but not in the current roadmap.
+
+### Terminal Polish
+
+- **POL-01**: Clicking a ticker anywhere also prefills the trade bar
+- **POL-02**: Stronger flash for simulator shock events (2-5% moves)
+- **POL-03**: Seeded daily-change baseline in simulator so day change % shows a spread at startup
+- **POL-04**: Keyboard shortcuts for trading and navigation
+- **POL-05**: SIM/LIVE data-source badge
+- **POL-06**: Quick-quantity buttons on the trade bar
+
+### AI
+
+- **AI-01**: LLM re-call after a failed trade so it can self-correct
+
+### Deployment
+
+- **DEP-01**: Cloud deployment (App Runner/Render, Terraform) with a shared-token guard
+
+## Out of Scope
+
+| Feature | Reason |
+|---------|--------|
+| Authentication / multi-user | Single-user by design; `user_id="default"` keeps the door open |
+| Limit/stop orders, order book, partial fills, fees | Market orders only — keeps portfolio math simple (PLAN.md) |
+| Trade confirmation dialogs | Deliberate: fake money, fluid agentic demo |
+| Token-by-token chat streaming | Cerebras is fast enough; loading indicator suffices |
+| WebSockets | SSE is sufficient for one-way push |
+| Candlesticks, indicators, timeframes, historical price backfill | No backend price history; chart is since page load |
+| News, alerts, layout editor | Not in PLAN.md; distracts from core value |
+| LLM tool-calling loops | Single structured-output call is the specified design |
+| Postgres / separate DB server | SQLite is self-contained and zero-config |
+
+## Recorded Deviations from PLAN.md
+
+| Deviation | Reason |
+|-----------|--------|
+| Node 22 build stage (PLAN.md says Node 20) | Vitest 5 requires Node 22 |
+| Added `GET /api/chat/history` | Chat panel must restore history on reload; additive |
+| Tracked tickers = watchlist ∪ held positions | Keeps held-but-unwatched tickers priced |
+| `PriceCache` batched version bump | Consistent SSE frames across correlated tickers |
+| Chat suggestion chips | Low-cost demo enhancement |
+
+## Traceability
+
+Which phases cover which requirements. Updated during roadmap creation.
+
+| Requirement | Phase | Status |
+|-------------|-------|--------|
+| (filled by roadmapper) | | |
+
+**Coverage:**
+- v1 requirements: 53 total
+- Mapped to phases: 0
+- Unmapped: 53 ⚠️
+
+---
+*Requirements defined: 2026-11-23*
+*Last updated: 2026-11-23 after initial definition*
