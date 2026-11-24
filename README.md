@@ -54,6 +54,12 @@ cd backend && uv run --extra dev pytest -q
 cd frontend && npx vitest run
 ```
 
+Market data demo (terminal dashboard of simulated prices):
+
+```bash
+cd backend && uv run market_data_demo.py
+```
+
 Docker (skeleton image; finalized in Phase 4):
 
 ```bash
