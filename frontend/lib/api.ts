@@ -35,3 +35,17 @@ export async function apiJson<T>(path: string, init?: RequestInit): Promise<T> {
 export function fetchWatchlist(): Promise<WatchlistItem[]> {
   return apiJson<WatchlistItem[]>("/api/watchlist");
 }
+
+export function addTicker(ticker: string): Promise<WatchlistItem> {
+  return apiJson<WatchlistItem>("/api/watchlist", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ ticker }),
+  });
+}
+
+export function removeTicker(ticker: string): Promise<void> {
+  return apiJson<void>(`/api/watchlist/${encodeURIComponent(ticker)}`, {
+    method: "DELETE",
+  });
+}

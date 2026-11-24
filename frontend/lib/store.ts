@@ -53,6 +53,8 @@ export interface TerminalState {
   setWatchlist: (items: WatchlistItem[]) => void;
   setWatchlistError: (flag: boolean) => void;
   select: (ticker: string) => void;
+  addWatchlistItem: (item: WatchlistItem) => void;
+  removeWatchlistTicker: (ticker: string) => void;
 }
 
 // ~2h at 500ms ticks (D-11).
@@ -77,6 +79,19 @@ export function resolveSelection(
   if (watchlist.length === 0) return null;
   if (selected && watchlist.includes(selected)) return selected;
   return watchlist[0];
+}
+
+/** D-16: after removing `removed`, pick the next ticker at that index, else the previous, else null. */
+export function selectAfterRemove(
+  list: string[],
+  removed: string,
+  selected: string | null,
+): string | null {
+  const remaining = list.filter((t) => t !== removed);
+  if (remaining.length === 0) return null;
+  if (selected !== removed) return selected;
+  const idx = list.indexOf(removed);
+  return remaining[Math.min(idx, remaining.length - 1)];
 }
 
 type DataState = Pick<
@@ -190,6 +205,31 @@ export const useTerminalStore = create<TerminalState>((set, get) => ({
   },
   setWatchlistError: (flag) => set({ watchlistError: flag }),
   select: (ticker) => set({ selected: ticker }),
+  addWatchlistItem: (item) => {
+    const s = get();
+    const list = s.watchlist ?? [];
+    if (list.includes(item.ticker)) return;
+    const patch: Partial<TerminalState> = {
+      watchlist: [...list, item.ticker],
+      selected: s.selected ?? item.ticker,
+    };
+    if (typeof item.price === "number" && s.prices[item.ticker] === undefined) {
+      patch.prices = { ...s.prices, [item.ticker]: item.price };
+      if (item.day_change_percent !== null) {
+        patch.dayChangePct = { ...s.dayChangePct, [item.ticker]: item.day_change_percent };
+        patch.dayChange = { ...s.dayChange, [item.ticker]: item.day_change };
+      }
+    }
+    set(patch);
+  },
+  removeWatchlistTicker: (ticker) => {
+    const s = get();
+    const list = s.watchlist ?? [];
+    set({
+      watchlist: list.filter((t) => t !== ticker),
+      selected: selectAfterRemove(list, ticker, s.selected),
+    });
+  },
 }));
 
 export function resetStoreForTests(): void {

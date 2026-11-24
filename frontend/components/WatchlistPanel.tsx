@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect } from "react";
+import { AddTickerForm } from "@/components/AddTickerForm";
 import { EmptyState } from "@/components/EmptyState";
 import { Panel } from "@/components/Panel";
 import { Shimmer } from "@/components/Shimmer";
@@ -76,6 +77,7 @@ export function WatchlistPanel() {
         ) : null
       }
     >
+      <AddTickerForm />
       <div
         className={`grid h-6 items-center border-b border-line px-2 text-[11px] font-semibold uppercase tracking-[0.08em] text-muted ${COLS}`}
       >

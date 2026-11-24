@@ -3,7 +3,9 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from datetime import UTC, datetime
 from pathlib import Path
+from uuid import uuid4
 
 from app.market import normalize_ticker
 
@@ -25,6 +27,33 @@ def list_watchlist(db_path: Path | str, *, user_id: str = DEFAULT_USER_ID) -> li
             (user_id,),
         ).fetchall()
     return [r["ticker"] for r in rows]
+
+
+def add_watchlist_ticker(
+    db_path: Path | str, ticker: str, *, user_id: str = DEFAULT_USER_ID
+) -> bool:
+    """Insert a normalized ticker; return False if it was already present."""
+    with connect(db_path) as conn:
+        with conn:
+            cursor = conn.execute(
+                "INSERT OR IGNORE INTO watchlist (id, user_id, ticker, added_at) "
+                "VALUES (?, ?, ?, ?)",
+                (str(uuid4()), user_id, ticker, datetime.now(UTC).isoformat()),
+            )
+        return cursor.rowcount == 1
+
+
+def remove_watchlist_ticker(
+    db_path: Path | str, ticker: str, *, user_id: str = DEFAULT_USER_ID
+) -> bool:
+    """Delete a normalized ticker; return False if it was not present."""
+    with connect(db_path) as conn:
+        with conn:
+            cursor = conn.execute(
+                "DELETE FROM watchlist WHERE user_id = ? AND ticker = ?",
+                (user_id, ticker),
+            )
+        return cursor.rowcount == 1
 
 
 def tracked_tickers(db_path: Path | str, *, user_id: str = DEFAULT_USER_ID) -> list[str]:
