@@ -14,9 +14,12 @@ function PriceCellImpl({ ticker }: { ticker: string }) {
   const stale = useTerminalStore((s) => s.stale);
   const ref = useRef<HTMLDivElement>(null);
   const anim = useRef<Animation | null>(null);
+  // seq present at mount: a first render never flashes (WR-02)
+  const seenSeq = useRef(seq);
 
   useEffect(() => {
-    if (seq === undefined || !dir) return;
+    if (seq === undefined || !dir || seq === seenSeq.current) return;
+    seenSeq.current = seq;
     const el = ref.current;
     if (!el || typeof el.animate !== "function") return;
     anim.current?.cancel();

@@ -1,4 +1,7 @@
-import { beforeEach, describe, expect, it } from "vitest";
+import { createElement } from "react";
+import { act, render } from "@testing-library/react";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { PriceCell } from "@/components/PriceCell";
 import { resetStoreForTests, useTerminalStore, type WirePrice } from "@/lib/store";
 
 function f(price: number, ticker = "A"): Record<string, WirePrice> {
@@ -49,5 +52,22 @@ describe("flash rules (D-09)", () => {
     st().ingest(f(110));
     expect(st().flash.A?.seq).toBe(1);
     expect(st().prices.A).toBe(110);
+  });
+});
+
+describe("PriceCell mount (D-17, WR-02)", () => {
+  beforeEach(() => resetStoreForTests());
+
+  it("does not animate on mount with an existing flash, animates on later change", () => {
+    const animate = vi.fn(() => ({ cancel: vi.fn() }));
+    HTMLElement.prototype.animate = animate as unknown as HTMLElement["animate"];
+    useTerminalStore.setState({
+      prices: { AAPL: 190 },
+      flash: { AAPL: { dir: "up", seq: 3 } },
+    });
+    render(createElement(PriceCell, { ticker: "AAPL" }));
+    expect(animate).not.toHaveBeenCalled();
+    act(() => st().ingest(f(191, "AAPL")));
+    expect(animate).toHaveBeenCalledTimes(1);
   });
 });
