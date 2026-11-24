@@ -21,6 +21,7 @@ from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 
 from app.api.health import create_health_router
+from app.api.portfolio import create_portfolio_router
 from app.api.watchlist import create_watchlist_router
 from app.config import AppConfig
 from app.db import init_db, repository
@@ -71,6 +72,7 @@ def create_app(
     app.include_router(create_stream_router(cache))
     app.include_router(create_health_router(source))
     app.include_router(create_watchlist_router(watchlist_service))
+    app.include_router(create_portfolio_router(config.db_path, cache))
 
     async def api_not_found() -> JSONResponse:
         return JSONResponse({"detail": "Not found"}, status_code=404)
