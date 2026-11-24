@@ -31,9 +31,9 @@ Vertical MVP: each phase ships an end-to-end slice (backend + frontend) so a wor
 Plans:
 **Wave 1**
 
-- [ ] 01-01-PLAN.md — Repo cleanup (FND-01) and SQLite lazy init/seed with read repository (DB-01..03)
-- [ ] 01-02-PLAN.md — PriceCache batched version bump, tests written first (FND-02)
-- [ ] 01-03-PLAN.md — Next.js static-export scaffold, dark theme, terminal grid shell, formatting/ticker utils
+- [x] 01-01-PLAN.md — Repo cleanup (FND-01) and SQLite lazy init/seed with read repository (DB-01..03)
+- [x] 01-02-PLAN.md — PriceCache batched version bump, tests written first (FND-02)
+- [x] 01-03-PLAN.md — Next.js static-export scaffold, dark theme, terminal grid shell, formatting/ticker utils
 
 **Wave 2** *(blocked on Wave 1 completion)*
 
@@ -104,7 +104,7 @@ Plans:
 
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
-| 1. Live Streaming Terminal | 0/9 | Not started | - |
+| 1. Live Streaming Terminal | 3/9 | In Progress|  |
 | 2. Trading & Portfolio | 0/TBD | Not started | - |
 | 3. AI Chat Copilot | 0/TBD | Not started | - |
 | 4. Packaging & E2E | 0/TBD | Not started | - |
