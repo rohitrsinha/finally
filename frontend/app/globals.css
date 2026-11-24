@@ -89,8 +89,9 @@ body {
     "header"
     "watch"
     "chart"
+    "trade"
     "portfolio";
-  grid-template-rows: 48px auto 320px auto;
+  grid-template-rows: 48px auto 320px auto auto;
   min-height: 100vh;
 }
 .terminal-grid > .area-watch {
@@ -100,6 +101,10 @@ body {
 }
 .terminal-grid > .area-chart {
   grid-area: chart;
+  min-height: 0;
+}
+.terminal-grid > .area-trade {
+  grid-area: trade;
   min-height: 0;
 }
 .terminal-grid > .area-portfolio {
@@ -124,14 +129,15 @@ body {
     grid-template-areas:
       "header header header"
       "watch chart chat"
+      "watch trade chat"
       "watch portfolio chat";
-    grid-template-rows: 48px minmax(280px, 58fr) 42fr;
+    grid-template-rows: 48px minmax(280px, 58fr) auto minmax(200px, 42fr);
   }
   .terminal-grid > .area-watch {
     max-height: none;
   }
   .terminal-grid > .area-portfolio {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr) minmax(0, 1fr);
   }
   .terminal-grid > .area-portfolio > * {
     min-height: 0;

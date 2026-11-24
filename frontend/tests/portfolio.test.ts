@@ -1,8 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-vi.mock("@/lib/api", () => ({ apiJson: vi.fn() }));
-import { apiJson } from "@/lib/api";
+vi.mock("@/lib/api", () => ({ apiJson: vi.fn(), executeTrade: vi.fn() }));
+import { apiJson, executeTrade } from "@/lib/api";
 import {
+  applyTradeResult,
+  submitTrade,
   liveTotalValue,
   loadPortfolio,
   resetPortfolioForTests,
@@ -43,5 +45,50 @@ describe("loadPortfolio", () => {
     mocked.mockRejectedValue(new Error("boom"));
     await loadPortfolio();
     expect(usePortfolioStore.getState().error).toBe(true);
+  });
+});
+
+describe("applyTradeResult", () => {
+  const mk = (cash: number) => ({
+    cash_balance: cash, total_value: cash, total_unrealized_pnl: 0, positions: [],
+  });
+  const res = (cash: number) => ({
+    trade: {
+      id: "t", ticker: "AAPL", side: "buy" as const, quantity: 1, price: 1, total: 1,
+      executed_at: "x",
+    },
+    portfolio: mk(cash),
+  });
+
+  it("sets portfolio and increments lastFill.seq", () => {
+    applyTradeResult(res(100));
+    const a = usePortfolioStore.getState();
+    expect(a.portfolio?.cash_balance).toBe(100);
+    expect(a.lastFill).toMatchObject({ ticker: "AAPL", side: "buy", seq: 1 });
+    applyTradeResult(res(90));
+    expect(usePortfolioStore.getState().lastFill?.seq).toBe(2);
+  });
+
+  it("ignores a GET that started before the trade result", async () => {
+    let resolveGet!: (v: ReturnType<typeof mk>) => void;
+    mocked.mockReturnValue(new Promise((r) => (resolveGet = r)));
+    const p = loadPortfolio();
+    applyTradeResult(res(50));
+    resolveGet(mk(999));
+    await p;
+    expect(usePortfolioStore.getState().portfolio?.cash_balance).toBe(50);
+  });
+
+  it("submitTrade calls executeTrade then applies", async () => {
+    vi.mocked(executeTrade).mockResolvedValue(res(70));
+    await submitTrade("AAPL", "buy", 1);
+    expect(executeTrade).toHaveBeenCalledWith({ ticker: "AAPL", side: "buy", quantity: 1 });
+    expect(usePortfolioStore.getState().portfolio?.cash_balance).toBe(70);
+  });
+
+  it("reset clears lastFill", () => {
+    applyTradeResult(res(1));
+    resetPortfolioForTests();
+    expect(usePortfolioStore.getState().lastFill).toBeNull();
   });
 });

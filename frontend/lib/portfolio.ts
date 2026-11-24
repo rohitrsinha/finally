@@ -1,5 +1,5 @@
 import { create } from "zustand";
-import { apiJson } from "@/lib/api";
+import { apiJson, executeTrade } from "@/lib/api";
 
 export interface Position {
   ticker: string;
@@ -18,25 +18,82 @@ export interface Portfolio {
   positions: Position[];
 }
 
+export type TradeSide = "buy" | "sell";
+
+export interface Trade {
+  id: string;
+  ticker: string;
+  side: TradeSide;
+  quantity: number;
+  price: number;
+  total: number;
+  executed_at: string;
+}
+
+export interface TradeResult {
+  trade: Trade;
+  portfolio: Portfolio;
+}
+
+export interface LastFill {
+  ticker: string;
+  side: TradeSide;
+  seq: number;
+  at: number;
+}
+
 interface PortfolioState {
   portfolio: Portfolio | null;
   error: boolean;
+  lastFill: LastFill | null;
 }
 
 export const usePortfolioStore = create<PortfolioState>(() => ({
   portfolio: null,
   error: false,
+  lastFill: null,
 }));
 
 let inflight: Promise<void> | null = null;
+// Stale-response guard: a GET that started before a newer applied result is ignored.
+let requestSeq = 0;
+let appliedSeq = 0;
 
 async function fetchOnce(): Promise<void> {
+  const id = ++requestSeq;
   try {
     const portfolio = await apiJson<Portfolio>("/api/portfolio");
-    usePortfolioStore.setState({ portfolio, error: false });
+    if (id > appliedSeq) {
+      appliedSeq = id;
+      usePortfolioStore.setState({ portfolio, error: false });
+    }
   } catch {
-    usePortfolioStore.setState({ error: true });
+    if (id > appliedSeq) usePortfolioStore.setState({ error: true });
   }
+}
+
+export function applyTradeResult(res: TradeResult): void {
+  appliedSeq = ++requestSeq;
+  usePortfolioStore.setState((s) => ({
+    portfolio: res.portfolio,
+    error: false,
+    lastFill: {
+      ticker: res.trade.ticker,
+      side: res.trade.side,
+      seq: (s.lastFill?.seq ?? 0) + 1,
+      at: Date.now(),
+    },
+  }));
+}
+
+export async function submitTrade(
+  ticker: string,
+  side: TradeSide,
+  quantity: number,
+): Promise<TradeResult> {
+  const res = await executeTrade({ ticker, side, quantity });
+  applyTradeResult(res);
+  return res;
 }
 
 export function loadPortfolio(): Promise<void> {
@@ -68,5 +125,7 @@ export function liveTotalValue(
 
 export function resetPortfolioForTests(): void {
   inflight = null;
-  usePortfolioStore.setState({ portfolio: null, error: false });
+  requestSeq = 0;
+  appliedSeq = 0;
+  usePortfolioStore.setState({ portfolio: null, error: false, lastFill: null });
 }

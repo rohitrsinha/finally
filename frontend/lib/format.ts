@@ -43,6 +43,22 @@ export function fmtSignedPrice(n?: number | null): string {
   return `${r > 0 ? "+" : "-"}${priceFmt.format(Math.abs(r))}`;
 }
 
+const qtyFmt = new Intl.NumberFormat("en-US", {
+  minimumFractionDigits: 0,
+  maximumFractionDigits: 4,
+});
+
+export function fmtQty(n?: number | null): string {
+  return isNum(n) ? qtyFmt.format(n) : EM_DASH;
+}
+
+export function fmtSignedUsd(n?: number | null): string {
+  if (!isNum(n)) return EM_DASH;
+  const r = round2(n);
+  if (r === 0) return "$0.00";
+  return `${r > 0 ? "+" : "-"}${fmtUsd(Math.abs(r))}`;
+}
+
 export function signOf(n?: number | null): "up" | "down" | "flat" {
   if (!isNum(n)) return "flat";
   const r = round2(n);
