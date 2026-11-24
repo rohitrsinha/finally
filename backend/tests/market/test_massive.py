@@ -489,3 +489,22 @@ class TestMassiveLifecycleRegressions:
         await asyncio.sleep(0.2)
         assert source._fetch_snapshots.call_count == 1  # min_gap alone would allow a retry
         await source.stop()
+
+
+@pytest.mark.asyncio
+class TestMassiveBatching:
+    """FND-02: a poll is one cache version bump."""
+
+    async def test_poll_bumps_version_once(self):
+        cache = PriceCache()
+        source = MassiveDataSource(api_key="k", price_cache=cache, poll_interval=60)
+        source._client = MagicMock()
+        source._tickers = ["AAPL", "GOOGL", "MSFT"]
+        source._fetch_snapshots = lambda tickers: [
+            _snap_with_prev_close(t, 191.0) for t in tickers
+        ]
+        v0 = cache.version
+        await source._poll_once()
+        assert cache.version == v0 + 1
+        assert len(cache) == 3
+        assert all(cache.get(t).reference_price == 190.0 for t in source._tickers)
