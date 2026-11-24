@@ -20,14 +20,14 @@
 
 ### Portfolio & Trading
 
-- [ ] **PORT-01**: User can buy shares of a ticker with a market order (`POST /api/portfolio/trade`) that fills instantly at the current cached price; cash decreases and the position (quantity, weighted avg cost) is created or updated
-- [ ] **PORT-02**: User can sell shares they own with a market order; cash increases, avg cost is unchanged, and the position row is removed when fully sold (no dust positions)
-- [ ] **PORT-03**: Fractional share quantities are supported; non-positive, non-finite, or absurd quantities are rejected
-- [ ] **PORT-04**: Trades are rejected with a clear error for insufficient cash, insufficient shares, or a ticker with no current price
-- [ ] **PORT-05**: Every executed trade is appended to the `trades` log
-- [ ] **PORT-06**: User can fetch the portfolio (`GET /api/portfolio`): cash, positions with current price and unrealized P&L ($ and %), total value
-- [ ] **PORT-07**: Portfolio value is snapshotted every 30 seconds by a background task and immediately after each trade
-- [ ] **PORT-08**: User can fetch portfolio value history (`GET /api/portfolio/history`) for the P&L chart
+- [x] **PORT-01**: User can buy shares of a ticker with a market order (`POST /api/portfolio/trade`) that fills instantly at the current cached price; cash decreases and the position (quantity, weighted avg cost) is created or updated
+- [x] **PORT-02**: User can sell shares they own with a market order; cash increases, avg cost is unchanged, and the position row is removed when fully sold (no dust positions)
+- [x] **PORT-03**: Fractional share quantities are supported; non-positive, non-finite, or absurd quantities are rejected
+- [x] **PORT-04**: Trades are rejected with a clear error for insufficient cash, insufficient shares, or a ticker with no current price
+- [x] **PORT-05**: Every executed trade is appended to the `trades` log
+- [x] **PORT-06**: User can fetch the portfolio (`GET /api/portfolio`): cash, positions with current price and unrealized P&L ($ and %), total value
+- [x] **PORT-07**: Portfolio value is snapshotted every 30 seconds by a background task and immediately after each trade
+- [x] **PORT-08**: User can fetch portfolio value history (`GET /api/portfolio/history`) for the P&L chart
 
 ### Watchlist
 
@@ -63,14 +63,14 @@
 - [x] **UI-05**: Header shows live-updating total portfolio value, cash balance, and a connection status dot (green connected / yellow reconnecting / red disconnected)
 - [x] **UI-06**: Clicking a ticker in the watchlist shows a larger price-over-time chart for it in the main chart area (defaults to the first ticker)
 - [x] **UI-07**: User can add and remove watchlist tickers from the UI
-- [ ] **UI-08**: Trade bar (ticker, quantity, buy, sell) executes market orders instantly with no confirmation dialog and shows inline errors
-- [ ] **UI-09**: Positions table shows ticker, quantity, avg cost, current price, unrealized P&L, and % change, updating live with prices
+- [x] **UI-08**: Trade bar (ticker, quantity, buy, sell) executes market orders instantly with no confirmation dialog and shows inline errors
+- [x] **UI-09**: Positions table shows ticker, quantity, avg cost, current price, unrealized P&L, and % change, updating live with prices
 - [x] **UI-10**: Panels show sensible loading and empty states (no NaN or `$0.00` flashes on load)
 
 ### Frontend — Portfolio Visuals & Chat
 
-- [ ] **VIS-01**: Portfolio heatmap (treemap) shows each position sized by portfolio weight and colored by P&L (green profit / red loss), with an empty state when no positions exist
-- [ ] **VIS-02**: P&L chart shows total portfolio value over time from snapshots, with the $10,000 starting baseline
+- [x] **VIS-01**: Portfolio heatmap (treemap) shows each position sized by portfolio weight and colored by P&L (green profit / red loss), with an empty state when no positions exist
+- [x] **VIS-02**: P&L chart shows total portfolio value over time from snapshots, with the $10,000 starting baseline
 - [ ] **AIUI-01**: Docked, collapsible AI chat panel with message input, scrolling history (restored on load), and a loading indicator while awaiting the response
 - [ ] **AIUI-02**: Trades and watchlist changes executed by the AI appear inline in the chat as confirmations (success and failure with reason)
 - [ ] **AIUI-03**: After a chat action or manual trade, portfolio, positions, watchlist, and visuals refresh without a page reload
@@ -162,18 +162,18 @@ Which phases cover which requirements. Updated during roadmap creation.
 | UI-06 | Phase 1 | Complete |
 | UI-07 | Phase 1 | Complete |
 | UI-10 | Phase 1 | Complete |
-| PORT-01 | Phase 2 | Pending |
-| PORT-02 | Phase 2 | Pending |
-| PORT-03 | Phase 2 | Pending |
-| PORT-04 | Phase 2 | Pending |
-| PORT-05 | Phase 2 | Pending |
-| PORT-06 | Phase 2 | Pending |
-| PORT-07 | Phase 2 | Pending |
-| PORT-08 | Phase 2 | Pending |
-| UI-08 | Phase 2 | Pending |
-| UI-09 | Phase 2 | Pending |
-| VIS-01 | Phase 2 | Pending |
-| VIS-02 | Phase 2 | Pending |
+| PORT-01 | Phase 2 | Complete |
+| PORT-02 | Phase 2 | Complete |
+| PORT-03 | Phase 2 | Complete |
+| PORT-04 | Phase 2 | Complete |
+| PORT-05 | Phase 2 | Complete |
+| PORT-06 | Phase 2 | Complete |
+| PORT-07 | Phase 2 | Complete |
+| PORT-08 | Phase 2 | Complete |
+| UI-08 | Phase 2 | Complete |
+| UI-09 | Phase 2 | Complete |
+| VIS-01 | Phase 2 | Complete |
+| VIS-02 | Phase 2 | Complete |
 | CHAT-01 | Phase 3 | Pending |
 | CHAT-02 | Phase 3 | Pending |
 | CHAT-03 | Phase 3 | Pending |

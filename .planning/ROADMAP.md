@@ -7,7 +7,7 @@ Vertical MVP: each phase ships an end-to-end slice (backend + frontend) so a wor
 ## Phases
 
 - [x] **Phase 1: Live Streaming Terminal** - Cleanup, SQLite, FastAPI shell with SSE, watchlist API, and a dark frontend with flashing prices, sparklines, main chart and header (completed 2026-11-24)
-- [ ] **Phase 2: Trading & Portfolio** - Market-order trading, positions, snapshots, trade bar, positions table, heatmap and P&L chart
+- [x] **Phase 2: Trading & Portfolio** - Market-order trading, positions, snapshots, trade bar, positions table, heatmap and P&L chart (completed 2026-11-24)
 - [ ] **Phase 3: AI Chat Copilot** - LLM chat (mock first, then real gpt-oss-120b) that auto-executes trades and watchlist changes, with the docked chat panel and unit tests
 - [ ] **Phase 4: Packaging & E2E** - Final multi-stage Dockerfile, volume persistence, start/stop scripts (mac and Windows), Playwright E2E suite
 
@@ -80,7 +80,7 @@ Plans:
 
 **Wave 3** *(blocked on Wave 2 completion)*
 
-- [ ] 02-06-PLAN.md — Phase gate (suites, build, live HTTP smoke) and human verification
+- [x] 02-06-PLAN.md — Phase gate (suites, build, live HTTP smoke) and human verification
 **UI hint**: yes
 
 ### Phase 3: AI Chat Copilot
@@ -120,6 +120,6 @@ Plans:
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
 | 1. Live Streaming Terminal | 9/9 | Complete    | 2026-11-24 |
-| 2. Trading & Portfolio | 5/6 | In Progress|  |
+| 2. Trading & Portfolio | 6/6 | Complete   | 2026-11-24 |
 | 3. AI Chat Copilot | 0/TBD | Not started | - |
 | 4. Packaging & E2E | 0/TBD | Not started | - |
