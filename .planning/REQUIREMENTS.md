@@ -9,14 +9,14 @@
 
 ### Foundation & Cleanup
 
-- [ ] **FND-01**: Repo is clean for scaffolding — committed `test/node_modules`, `test/playwright-report`, `test/test-results` are untracked; stale `__pycache__`-only stub packages are removed; `.dockerignore` exists
-- [ ] **FND-02**: `PriceCache` bumps its version once per simulator step (batched update), so every SSE frame reflects a single consistent step — regression tests written first, existing 155 market tests still pass
+- [x] **FND-01**: Repo is clean for scaffolding — committed `test/node_modules`, `test/playwright-report`, `test/test-results` are untracked; stale `__pycache__`-only stub packages are removed; `.dockerignore` exists
+- [x] **FND-02**: `PriceCache` bumps its version once per simulator step (batched update), so every SSE frame reflects a single consistent step — regression tests written first, existing 155 market tests still pass
 
 ### Persistence
 
-- [ ] **DB-01**: On startup the backend creates `db/finally.db` with the PLAN.md §7 schema (all tables carry `user_id="default"`) if missing or empty, with no manual migration step
-- [ ] **DB-02**: A fresh database is seeded with the default user (cash $10,000) and the 10 default watchlist tickers (AAPL, GOOGL, MSFT, AMZN, TSLA, NVDA, META, JPM, V, NFLX)
-- [ ] **DB-03**: Data (cash, positions, trades, watchlist, snapshots, chat) persists across container restarts via the volume-mounted SQLite file
+- [x] **DB-01**: On startup the backend creates `db/finally.db` with the PLAN.md §7 schema (all tables carry `user_id="default"`) if missing or empty, with no manual migration step
+- [x] **DB-02**: A fresh database is seeded with the default user (cash $10,000) and the 10 default watchlist tickers (AAPL, GOOGL, MSFT, AMZN, TSLA, NVDA, META, JPM, V, NFLX)
+- [x] **DB-03**: Data (cash, positions, trades, watchlist, snapshots, chat) persists across container restarts via the volume-mounted SQLite file
 
 ### Portfolio & Trading
 
@@ -31,17 +31,17 @@
 
 ### Watchlist
 
-- [ ] **WATCH-01**: User can view the watchlist with latest prices (`GET /api/watchlist`)
-- [ ] **WATCH-02**: User can add a ticker (`POST /api/watchlist`); it is normalized, persisted, and starts streaming prices
-- [ ] **WATCH-03**: User can remove a ticker (`DELETE /api/watchlist/{ticker}`)
-- [ ] **WATCH-04**: Tickers tracked by the market data source are the union of the watchlist and held positions, so a held-but-unwatched ticker keeps a live price for valuation
-- [ ] **WATCH-05**: Adding a ticker with no available price is allowed but shows a pending state; trading it is rejected until a price exists
+- [x] **WATCH-01**: User can view the watchlist with latest prices (`GET /api/watchlist`)
+- [x] **WATCH-02**: User can add a ticker (`POST /api/watchlist`); it is normalized, persisted, and starts streaming prices
+- [x] **WATCH-03**: User can remove a ticker (`DELETE /api/watchlist/{ticker}`)
+- [x] **WATCH-04**: Tickers tracked by the market data source are the union of the watchlist and held positions, so a held-but-unwatched ticker keeps a live price for valuation
+- [x] **WATCH-05**: Adding a ticker with no available price is allowed but shows a pending state; trading it is rejected until a price exists
 
 ### Streaming & App Shell
 
 - [x] **APP-01**: A single FastAPI app on port 8000 serves `/api/*` REST, `GET /api/stream/prices` SSE, and the static Next.js export, with unknown `/api/*` paths returning JSON 404
 - [x] **APP-02**: `GET /api/health` returns a healthy status for Docker/E2E gating
-- [ ] **APP-03**: The SSE stream never stalls under load — no blocking DB or LLM calls on the event loop; shutdown does not hang on open SSE connections
+- [x] **APP-03**: The SSE stream never stalls under load — no blocking DB or LLM calls on the event loop; shutdown does not hang on open SSE connections
 
 ### AI Chat (Backend)
 
@@ -56,16 +56,16 @@
 
 ### Frontend — Terminal Core
 
-- [ ] **UI-01**: User opens `http://localhost:8000` and sees a dark, dense, terminal-style layout (PLAN.md colors: `#0d1117`/`#1a1a2e`, accent `#ecad0a`, blue `#209dd7`, purple `#753991` submit buttons), desktop-first and functional on tablet
-- [ ] **UI-02**: Watchlist panel shows each ticker with current price, daily change %, and a sparkline that fills progressively from the SSE stream since page load
-- [ ] **UI-03**: Prices flash green on uptick / red on downtick, fading over ~500ms, re-triggering reliably on every change, with no flash storm on reconnect
-- [ ] **UI-04**: Streaming stays smooth at ~500ms ticks for all watched tickers — only changed rows re-render (single SSE connection feeding an external store)
-- [ ] **UI-05**: Header shows live-updating total portfolio value, cash balance, and a connection status dot (green connected / yellow reconnecting / red disconnected)
-- [ ] **UI-06**: Clicking a ticker in the watchlist shows a larger price-over-time chart for it in the main chart area (defaults to the first ticker)
-- [ ] **UI-07**: User can add and remove watchlist tickers from the UI
+- [x] **UI-01**: User opens `http://localhost:8000` and sees a dark, dense, terminal-style layout (PLAN.md colors: `#0d1117`/`#1a1a2e`, accent `#ecad0a`, blue `#209dd7`, purple `#753991` submit buttons), desktop-first and functional on tablet
+- [x] **UI-02**: Watchlist panel shows each ticker with current price, daily change %, and a sparkline that fills progressively from the SSE stream since page load
+- [x] **UI-03**: Prices flash green on uptick / red on downtick, fading over ~500ms, re-triggering reliably on every change, with no flash storm on reconnect
+- [x] **UI-04**: Streaming stays smooth at ~500ms ticks for all watched tickers — only changed rows re-render (single SSE connection feeding an external store)
+- [x] **UI-05**: Header shows live-updating total portfolio value, cash balance, and a connection status dot (green connected / yellow reconnecting / red disconnected)
+- [x] **UI-06**: Clicking a ticker in the watchlist shows a larger price-over-time chart for it in the main chart area (defaults to the first ticker)
+- [x] **UI-07**: User can add and remove watchlist tickers from the UI
 - [ ] **UI-08**: Trade bar (ticker, quantity, buy, sell) executes market orders instantly with no confirmation dialog and shows inline errors
 - [ ] **UI-09**: Positions table shows ticker, quantity, avg cost, current price, unrealized P&L, and % change, updating live with prices
-- [ ] **UI-10**: Panels show sensible loading and empty states (no NaN or `$0.00` flashes on load)
+- [x] **UI-10**: Panels show sensible loading and empty states (no NaN or `$0.00` flashes on load)
 
 ### Frontend — Portfolio Visuals & Chat
 
@@ -141,27 +141,27 @@ Which phases cover which requirements. Updated during roadmap creation.
 
 | Requirement | Phase | Status |
 |-------------|-------|--------|
-| FND-01 | Phase 1 | Pending |
-| FND-02 | Phase 1 | Pending |
-| DB-01 | Phase 1 | Pending |
-| DB-02 | Phase 1 | Pending |
-| DB-03 | Phase 1 | Pending |
+| FND-01 | Phase 1 | Complete |
+| FND-02 | Phase 1 | Complete |
+| DB-01 | Phase 1 | Complete |
+| DB-02 | Phase 1 | Complete |
+| DB-03 | Phase 1 | Complete |
 | APP-01 | Phase 1 | Complete |
 | APP-02 | Phase 1 | Complete |
-| APP-03 | Phase 1 | Pending |
-| WATCH-01 | Phase 1 | Pending |
-| WATCH-02 | Phase 1 | Pending |
-| WATCH-03 | Phase 1 | Pending |
-| WATCH-04 | Phase 1 | Pending |
-| WATCH-05 | Phase 1 | Pending |
-| UI-01 | Phase 1 | Pending |
-| UI-02 | Phase 1 | Pending |
-| UI-03 | Phase 1 | Pending |
-| UI-04 | Phase 1 | Pending |
-| UI-05 | Phase 1 | Pending |
-| UI-06 | Phase 1 | Pending |
-| UI-07 | Phase 1 | Pending |
-| UI-10 | Phase 1 | Pending |
+| APP-03 | Phase 1 | Complete |
+| WATCH-01 | Phase 1 | Complete |
+| WATCH-02 | Phase 1 | Complete |
+| WATCH-03 | Phase 1 | Complete |
+| WATCH-04 | Phase 1 | Complete |
+| WATCH-05 | Phase 1 | Complete |
+| UI-01 | Phase 1 | Complete |
+| UI-02 | Phase 1 | Complete |
+| UI-03 | Phase 1 | Complete |
+| UI-04 | Phase 1 | Complete |
+| UI-05 | Phase 1 | Complete |
+| UI-06 | Phase 1 | Complete |
+| UI-07 | Phase 1 | Complete |
+| UI-10 | Phase 1 | Complete |
 | PORT-01 | Phase 2 | Pending |
 | PORT-02 | Phase 2 | Pending |
 | PORT-03 | Phase 2 | Pending |
