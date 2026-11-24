@@ -1,19 +1,23 @@
 "use client";
 
+import { useEffect } from "react";
 import { ChartPanel } from "@/components/ChartPanel";
-import { Panel } from "@/components/Panel";
+import { Header } from "@/components/Header";
 import { PortfolioPanels } from "@/components/PortfolioPanels";
+import { WatchlistPanel } from "@/components/WatchlistPanel";
+import { ensureStream } from "@/lib/stream";
 
 export default function Page() {
+  // One app-wide EventSource; never closed from effect cleanup (StrictMode-safe).
+  useEffect(() => {
+    ensureStream();
+  }, []);
+
   return (
     <main className="terminal-grid">
-      <header className="area-header flex h-12 items-center justify-between rounded-[4px] border border-line bg-panel px-4">
-        <span className="text-[16px] font-semibold leading-[1.2] text-accent">
-          FinAlly
-        </span>
-      </header>
+      <Header />
       <div className="area-watch flex min-h-0 flex-col">
-        <Panel title="WATCHLIST" testId="watchlist-panel" />
+        <WatchlistPanel />
       </div>
       <div className="area-chart flex min-h-0 flex-col">
         <ChartPanel />
