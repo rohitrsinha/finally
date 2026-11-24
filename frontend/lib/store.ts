@@ -47,6 +47,7 @@ export interface TerminalState {
   watchlist: string[] | null;
   watchlistError: boolean;
   selected: string | null;
+  held: string[];
   setStatus: (status: Status) => void;
   markOpen: () => void;
   ingest: (frame: Frame) => void;
@@ -55,6 +56,7 @@ export interface TerminalState {
   select: (ticker: string) => void;
   addWatchlistItem: (item: WatchlistItem) => void;
   removeWatchlistTicker: (ticker: string) => void;
+  syncHeld: (tickers: string[]) => void;
 }
 
 // ~2h at 500ms ticks (D-11).
@@ -75,10 +77,33 @@ export function getHistory(ticker: string): { t: number[]; p: number[] } {
 export function resolveSelection(
   watchlist: string[],
   selected: string | null,
+  held: string[] = [],
 ): string | null {
-  if (watchlist.length === 0) return null;
-  if (selected && watchlist.includes(selected)) return selected;
-  return watchlist[0];
+  if (selected && (watchlist.includes(selected) || held.includes(selected))) {
+    return selected;
+  }
+  return watchlist[0] ?? null;
+}
+
+function omit<T>(rec: Record<string, T>, ticker: string): Record<string, T> {
+  const out = { ...rec };
+  delete out[ticker];
+  return out;
+}
+
+/** Drop all per-ticker frontend state (WR-01). */
+function clearTicker(
+  s: TerminalState,
+  ticker: string,
+): Partial<TerminalState> {
+  history.delete(ticker);
+  return {
+    prices: omit(s.prices, ticker),
+    flash: omit(s.flash, ticker),
+    dayChange: omit(s.dayChange, ticker),
+    dayChangePct: omit(s.dayChangePct, ticker),
+    histVersion: omit(s.histVersion, ticker),
+  };
 }
 
 /** D-16: after removing `removed`, pick the next ticker at that index, else the previous, else null. */
@@ -171,6 +196,7 @@ const initialData = () => ({
   watchlist: null as string[] | null,
   watchlistError: false,
   selected: null as string | null,
+  held: [] as string[],
 });
 
 export const useTerminalStore = create<TerminalState>((set, get) => ({
@@ -200,7 +226,7 @@ export const useTerminalStore = create<TerminalState>((set, get) => ({
       prices,
       dayChange,
       dayChangePct,
-      selected: resolveSelection(tickers, s.selected),
+      selected: resolveSelection(tickers, s.selected, s.held),
     });
   },
   setWatchlistError: (flag) => set({ watchlistError: flag }),
@@ -225,10 +251,35 @@ export const useTerminalStore = create<TerminalState>((set, get) => ({
   removeWatchlistTicker: (ticker) => {
     const s = get();
     const list = s.watchlist ?? [];
+    const watchlist = list.filter((t) => t !== ticker);
+    if (s.held.includes(ticker)) {
+      set({
+        watchlist,
+        selected:
+          s.selected === ticker ? ticker : selectAfterRemove(list, ticker, s.selected),
+      });
+      return;
+    }
     set({
-      watchlist: list.filter((t) => t !== ticker),
+      watchlist,
       selected: selectAfterRemove(list, ticker, s.selected),
+      ...clearTicker(s, ticker),
     });
+  },
+  syncHeld: (tickers) => {
+    const s = get();
+    const watch = s.watchlist ?? [];
+    let patch: Partial<TerminalState> = { held: tickers };
+    let cur: TerminalState = { ...s, ...patch };
+    for (const t of s.held) {
+      if (tickers.includes(t) || watch.includes(t)) continue;
+      patch = { ...patch, ...clearTicker(cur, t) };
+      cur = { ...cur, ...patch };
+    }
+    if (s.selected && !tickers.includes(s.selected) && !watch.includes(s.selected)) {
+      patch.selected = watch[0] ?? null;
+    }
+    set(patch);
   },
 }));
 

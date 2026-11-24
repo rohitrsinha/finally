@@ -3,19 +3,41 @@ import { useTerminalStore, type Frame } from "@/lib/store";
 type Factory = (url: string) => EventSource;
 
 const MAX_BACKOFF = 10000;
+const OFFLINE_AFTER_MS = 10_000;
 
 let es: EventSource | null = null;
 let backoff = 1000;
 let timer: ReturnType<typeof setTimeout> | null = null;
 let everOpened = false;
+let offlineTimer: ReturnType<typeof setTimeout> | null = null;
+
+/** First failure starts the OFFLINE escalation; repeats never restart it (WR-04). */
+function noteFailure(): void {
+  const store = useTerminalStore.getState();
+  if (!offlineTimer && store.status !== "offline") {
+    offlineTimer = setTimeout(() => {
+      offlineTimer = null;
+      useTerminalStore.getState().setStatus("offline");
+    }, OFFLINE_AFTER_MS);
+  }
+  if (store.status !== "offline") store.setStatus("reconnecting");
+}
+
+function clearFailure(): void {
+  if (offlineTimer) clearTimeout(offlineTimer);
+  offlineTimer = null;
+}
 
 function open(url: string, factory: Factory, retry = false): void {
   const store = useTerminalStore.getState();
-  store.setStatus(retry || everOpened ? "reconnecting" : "connecting");
+  if (store.status !== "offline") {
+    store.setStatus(retry || everOpened ? "reconnecting" : "connecting");
+  }
   const source = factory(url);
   es = source;
 
   source.onopen = () => {
+    clearFailure();
     everOpened = true;
     backoff = 1000;
     useTerminalStore.getState().markOpen();
@@ -35,7 +57,7 @@ function open(url: string, factory: Factory, retry = false): void {
     if (source.readyState === 2) {
       source.close();
       es = null;
-      useTerminalStore.getState().setStatus("offline");
+      noteFailure();
       const wait = backoff;
       backoff = Math.min(backoff * 2, MAX_BACKOFF);
       timer = setTimeout(() => {
@@ -44,7 +66,7 @@ function open(url: string, factory: Factory, retry = false): void {
       }, wait);
     } else {
       // Native EventSource retry (server sends `retry: 1000`).
-      useTerminalStore.getState().setStatus("reconnecting");
+      noteFailure();
     }
   };
 }
@@ -64,4 +86,5 @@ export function resetStreamForTests(): void {
   es = null;
   backoff = 1000;
   everOpened = false;
+  clearFailure();
 }

@@ -47,13 +47,26 @@ describe("store add/remove", () => {
     expect(useTerminalStore.getState().prices.ZZZ).toBeUndefined();
   });
 
-  it("removeWatchlistTicker removes, reselects, keeps prices", () => {
+  it("removeWatchlistTicker removes, reselects, clears unheld state", () => {
     useTerminalStore.getState().setWatchlist([item("AAPL", 1), item("MSFT", 2), item("TSLA", 3)]);
     useTerminalStore.getState().select("MSFT");
     useTerminalStore.getState().removeWatchlistTicker("MSFT");
     const s = useTerminalStore.getState();
     expect(s.watchlist).toEqual(["AAPL", "TSLA"]);
     expect(s.selected).toBe("TSLA");
-    expect(s.prices.MSFT).toBe(2);
+    expect(s.prices.MSFT).toBeUndefined();
+  });
+});
+
+describe("held-aware removal", () => {
+  beforeEach(() => resetStoreForTests());
+
+  it("held ticker stays selected after removal from watchlist", () => {
+    const st = useTerminalStore.getState();
+    st.setWatchlist([item("AAPL", 1), item("MSFT", 2)]);
+    st.syncHeld(["AAPL"]);
+    st.select("AAPL");
+    st.removeWatchlistTicker("AAPL");
+    expect(useTerminalStore.getState().selected).toBe("AAPL");
   });
 });

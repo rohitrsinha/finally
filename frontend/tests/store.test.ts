@@ -6,6 +6,7 @@ import {
   resetStoreForTests,
   resolveSelection,
   useTerminalStore,
+  type WatchlistItem,
   type WirePrice,
 } from "@/lib/store";
 
@@ -113,5 +114,79 @@ describe("store", () => {
     expect(s.flash.AAPL).toBeUndefined();
     expect(s.dayChangePct.AAPL).toBe(0.05);
     expect(s.selected).toBe("AAPL");
+  });
+});
+
+function wi(ticker: string, price: number | null): WatchlistItem {
+  return {
+    ticker, price, previous_price: price, timestamp: 1, change: 0, change_percent: 0,
+    direction: "flat", reference_price: price, day_change: 0, day_change_percent: 0,
+  };
+}
+
+describe("ticker state clearing (WR-01, D-18)", () => {
+  beforeEach(() => resetStoreForTests());
+  const st = () => useTerminalStore.getState();
+
+  it("clears all state for an unheld removed ticker", () => {
+    st().setWatchlist([wi("AAPL", 1), wi("MSFT", 2)]);
+    st().ingest({ AAPL: wp("AAPL", 1) });
+    st().ingest({ AAPL: wp("AAPL", 2) });
+    expect(getHistory("AAPL").p.length).toBe(2);
+    st().removeWatchlistTicker("AAPL");
+    const s = st();
+    expect(s.prices.AAPL).toBeUndefined();
+    expect(s.flash.AAPL).toBeUndefined();
+    expect(s.dayChange.AAPL).toBeUndefined();
+    expect(s.dayChangePct.AAPL).toBeUndefined();
+    expect(s.histVersion.AAPL).toBeUndefined();
+    expect(getHistory("AAPL").p).toEqual([]);
+    expect(s.selected).toBe("MSFT");
+  });
+
+  it("keeps state and selection for a held ticker", () => {
+    st().setWatchlist([wi("AAPL", 1), wi("MSFT", 2)]);
+    st().syncHeld(["AAPL"]);
+    st().select("AAPL");
+    st().removeWatchlistTicker("AAPL");
+    expect(st().prices.AAPL).toBe(1);
+    expect(st().selected).toBe("AAPL");
+    expect(st().watchlist).toEqual(["MSFT"]);
+  });
+
+  it("re-add after clear seeds server price without flash", () => {
+    st().setWatchlist([wi("AAPL", 100), wi("MSFT", 2)]);
+    st().removeWatchlistTicker("AAPL");
+    st().addWatchlistItem(wi("AAPL", 150));
+    expect(st().prices.AAPL).toBe(150);
+    expect(st().flash.AAPL).toBeUndefined();
+    st().ingest({ AAPL: wp("AAPL", 151) });
+    expect(st().flash.AAPL).toEqual({ dir: "up", seq: 1 });
+  });
+
+  it("syncHeld releasing an unwatched ticker clears it and reselects", () => {
+    st().setWatchlist([wi("AAPL", 1)]);
+    st().syncHeld(["PYPL"]);
+    st().ingest({ PYPL: wp("PYPL", 5) });
+    st().select("PYPL");
+    st().syncHeld([]);
+    expect(st().prices.PYPL).toBeUndefined();
+    expect(getHistory("PYPL").p).toEqual([]);
+    expect(st().selected).toBe("AAPL");
+  });
+
+  it("syncHeld releasing with empty watchlist selects null", () => {
+    st().setWatchlist([]);
+    st().syncHeld(["PYPL"]);
+    st().select("PYPL");
+    st().syncHeld([]);
+    expect(st().selected).toBeNull();
+  });
+
+  it("resolveSelection is held-aware", () => {
+    expect(resolveSelection(["AAPL"], "PYPL", ["PYPL"])).toBe("PYPL");
+    expect(resolveSelection([], "PYPL", ["PYPL"])).toBe("PYPL");
+    expect(resolveSelection([], "X", [])).toBeNull();
+    expect(resolveSelection(["AAPL"], "X")).toBe("AAPL");
   });
 });

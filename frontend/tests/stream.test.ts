@@ -39,7 +39,7 @@ describe("stream", () => {
     const first = last();
     first.emitError(2);
     expect(first.closed).toBe(true);
-    expect(status()).toBe("offline");
+    expect(status()).toBe("reconnecting");
     vi.advanceTimersByTime(999);
     expect(FakeEventSource.instances.length).toBe(1);
     vi.advanceTimersByTime(1);
@@ -79,5 +79,64 @@ describe("stream", () => {
     const spy = vi.spyOn(console, "error").mockImplementation(() => {});
     expect(() => last().emitRaw("prices", "{not json")).not.toThrow();
     spy.mockRestore();
+  });
+
+  it("escalates to offline after 10s of failed reconnecting (D-19)", () => {
+    ensureStream("/x", factory);
+    last().emitOpen();
+    last().emitError(0);
+    expect(status()).toBe("reconnecting");
+    vi.advanceTimersByTime(9_999);
+    expect(status()).toBe("reconnecting");
+    vi.advanceTimersByTime(1);
+    expect(status()).toBe("offline");
+  });
+
+  it("repeated errors neither restart the timer nor flip offline back", () => {
+    ensureStream("/x", factory);
+    last().emitOpen();
+    last().emitError(0);
+    vi.advanceTimersByTime(6_000);
+    last().emitError(0);
+    vi.advanceTimersByTime(4_000);
+    expect(status()).toBe("offline");
+    last().emitError(0);
+    expect(status()).toBe("offline");
+  });
+
+  it("CLOSED retries keep offline and do not downgrade it", () => {
+    ensureStream("/x", factory);
+    last().emitError(2);
+    expect(status()).toBe("reconnecting");
+    vi.advanceTimersByTime(1000);
+    expect(FakeEventSource.instances.length).toBe(2);
+    last().emitError(2);
+    vi.advanceTimersByTime(9_000);
+    expect(status()).toBe("offline");
+    vi.advanceTimersByTime(2000);
+    expect(FakeEventSource.instances.length).toBeGreaterThanOrEqual(3);
+    expect(status()).toBe("offline");
+  });
+
+  it("recovers to live without flash and clears the timer", () => {
+    ensureStream("/x", factory);
+    last().emitOpen();
+    last().emitError(0);
+    vi.advanceTimersByTime(10_000);
+    expect(status()).toBe("offline");
+    last().emitOpen();
+    expect(status()).toBe("live");
+    expect(useTerminalStore.getState().baselineNext).toBe(true);
+    vi.advanceTimersByTime(20_000);
+    expect(status()).toBe("live");
+  });
+
+  it("resetStreamForTests clears the offline timer", () => {
+    ensureStream("/x", factory);
+    last().emitError(0);
+    resetStreamForTests();
+    resetStoreForTests();
+    vi.advanceTimersByTime(20_000);
+    expect(status()).toBe("connecting");
   });
 });

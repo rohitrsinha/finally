@@ -1,5 +1,7 @@
 """WatchlistService add/remove tests."""
 
+import asyncio
+
 import pytest
 
 from app.db import connect, init_db
@@ -85,3 +87,67 @@ async def test_remove_with_open_position_keeps_source(parts):
     await svc.remove("TSLA")
     assert "TSLA" not in list_watchlist(path)
     assert source.removed == []
+
+
+class FlakyAddSource(StubSource):
+    def __init__(self) -> None:
+        super().__init__()
+        self.fail_next = True
+
+    async def add_ticker(self, ticker: str) -> None:
+        if self.fail_next:
+            self.fail_next = False
+            raise RuntimeError("source down")
+        await super().add_ticker(ticker)
+
+
+class FailingRemoveSource(StubSource):
+    async def remove_ticker(self, ticker: str) -> None:
+        raise RuntimeError("source down")
+
+
+class OrderedSource(StubSource):
+    def __init__(self) -> None:
+        super().__init__()
+        self.calls: list[tuple[str, str]] = []
+
+    async def add_ticker(self, ticker: str) -> None:
+        await asyncio.sleep(0.01)
+        self.calls.append(("add", ticker))
+
+    async def remove_ticker(self, ticker: str) -> None:
+        await asyncio.sleep(0.01)
+        self.calls.append(("remove", ticker))
+
+
+async def test_add_rolls_back_when_source_fails(tmp_path):
+    path = tmp_path / "finally.db"
+    init_db(path)
+    service = WatchlistService(path, PriceCache(), FlakyAddSource())
+    with pytest.raises(RuntimeError):
+        await service.add("PYPL")
+    assert "PYPL" not in list_watchlist(path)
+    item = await service.add("PYPL")
+    assert item["ticker"] == "PYPL"
+    assert "PYPL" in list_watchlist(path)
+
+
+async def test_remove_restores_when_source_fails(tmp_path):
+    path = tmp_path / "finally.db"
+    init_db(path)
+    service = WatchlistService(path, PriceCache(), FailingRemoveSource())
+    with pytest.raises(RuntimeError):
+        await service.remove("AAPL")
+    assert "AAPL" in list_watchlist(path)
+
+
+async def test_concurrent_remove_add_is_consistent(tmp_path):
+    path = tmp_path / "finally.db"
+    init_db(path)
+    source = OrderedSource()
+    service = WatchlistService(path, PriceCache(), source)
+    await asyncio.wait_for(
+        asyncio.gather(service.remove("AAPL"), service.add("AAPL")), 2
+    )
+    assert "AAPL" in list_watchlist(path)
+    assert source.calls == [("remove", "AAPL"), ("add", "AAPL")]
