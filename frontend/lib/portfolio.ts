@@ -1,5 +1,7 @@
 import { create } from "zustand";
 import { apiJson, executeTrade } from "@/lib/api";
+import { useTerminalStore } from "@/lib/store";
+import { valuePositions } from "@/lib/valuation";
 
 export interface Position {
   ticker: string;
@@ -9,6 +11,7 @@ export interface Position {
   market_value: number;
   unrealized_pnl: number;
   unrealized_pnl_percent: number;
+  priced?: boolean;
 }
 
 export interface Portfolio {
@@ -53,6 +56,14 @@ export const usePortfolioStore = create<PortfolioState>(() => ({
   error: false,
   lastFill: null,
 }));
+
+// Keep the terminal store's held set following every portfolio update so held
+// tickers stay selectable/streaming even when removed from the watchlist.
+usePortfolioStore.subscribe((s, prev) => {
+  if (s.portfolio && s.portfolio !== prev.portfolio) {
+    useTerminalStore.getState().syncHeld(s.portfolio.positions.map((p) => p.ticker));
+  }
+});
 
 let inflight: Promise<void> | null = null;
 // Stale-response guard: a GET that started before a newer applied result is ignored.
@@ -116,11 +127,8 @@ export function liveTotalValue(
   },
   prices: Record<string, number>,
 ): number {
-  let total = p.cash_balance;
-  for (const pos of p.positions) {
-    total += pos.quantity * (prices[pos.ticker] ?? pos.current_price);
-  }
-  return total;
+  const positions = p.positions.map((x) => ({ ...x, avg_cost: 0 }));
+  return p.cash_balance + valuePositions(positions, prices).positionsValue;
 }
 
 export function resetPortfolioForTests(): void {

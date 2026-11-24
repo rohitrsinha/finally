@@ -102,6 +102,14 @@ describe("ChartPanel", () => {
     expect(screen.queryByTestId("main-chart")).toBeNull();
   });
 
+  it("charts a held ticker that is not on the watchlist", () => {
+    useTerminalStore.setState({ watchlist: [], selected: "PYPL" });
+    seed("PYPL", [50, 51]);
+    render(<ChartPanel />);
+    expect(screen.queryByTestId("chart-empty")).toBeNull();
+    expect(screen.getByTestId("chart-ticker")).toHaveTextContent("PYPL");
+  });
+
   it("dims the price when stale", () => {
     seed("AAPL", [190, 191]);
     render(<ChartPanel />);
