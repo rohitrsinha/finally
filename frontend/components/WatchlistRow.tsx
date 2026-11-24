@@ -2,6 +2,7 @@
 
 import { memo, type KeyboardEvent } from "react";
 import { PriceCell } from "@/components/PriceCell";
+import { Sparkline } from "@/components/Sparkline";
 import { fmtPct, signOf } from "@/lib/format";
 import { useTerminalStore } from "@/lib/store";
 
@@ -49,7 +50,9 @@ function WatchlistRowImpl({ ticker }: { ticker: string }) {
       >
         {ticker}
       </span>
-      <div className="h-6 w-20" data-slot="sparkline" />
+      <div className="h-6 w-20">
+        <Sparkline ticker={ticker} />
+      </div>
       <PriceCell ticker={ticker} />
       <div
         data-testid={`change-${ticker}`}
