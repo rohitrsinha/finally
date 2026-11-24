@@ -37,8 +37,8 @@ Plans:
 
 **Wave 2** *(blocked on Wave 1 completion)*
 
-- [ ] 01-04-PLAN.md — FastAPI create_app: SSE, health, read-only watchlist, JSON 404, static mount, skeleton E2E test
-- [ ] 01-05-PLAN.md — Live streaming watchlist: store/reducer, EventSource, flashing prices, sparklines, connection indicator
+- [x] 01-04-PLAN.md — FastAPI create_app: SSE, health, read-only watchlist, JSON 404, static mount, skeleton E2E test
+- [x] 01-05-PLAN.md — Live streaming watchlist: store/reducer, EventSource, flashing prices, sparklines, connection indicator
 
 **Wave 3** *(blocked on Wave 2 completion)*
 
@@ -104,7 +104,7 @@ Plans:
 
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
-| 1. Live Streaming Terminal | 3/9 | In Progress|  |
+| 1. Live Streaming Terminal | 5/9 | In Progress|  |
 | 2. Trading & Portfolio | 0/TBD | Not started | - |
 | 3. AI Chat Copilot | 0/TBD | Not started | - |
 | 4. Packaging & E2E | 0/TBD | Not started | - |
