@@ -65,7 +65,22 @@ Plans:
   3. The positions table shows ticker, quantity, avg cost, current price, unrealized P&L, and % change, updating live with the price stream
   4. The heatmap shows positions sized by weight and colored green/red by P&L (with an empty state), and the P&L chart shows portfolio value over time from the $10,000 baseline, gaining a point after each trade and every 30 seconds
 
-**Plans**: TBD
+**Plans**: 6 plans
+Plans:
+**Wave 1**
+
+- [ ] 02-01-PLAN.md — Trade slice: TradeService + BEGIN IMMEDIATE transaction, POST /api/portfolio/trade, trade bar in its grid slot (PORT-01..05, UI-08)
+- [ ] 02-02-PLAN.md — Phase 1 carry-over fixes: no flash on mount, held-aware ticker clearing, OFFLINE after 10s, serialized watchlist with rollback (D-17..D-20)
+- [ ] 02-03-PLAN.md — Shared valuation + priced flag, custom squarified heatmap, one file per portfolio panel (PORT-06, VIS-01)
+
+**Wave 2** *(blocked on Wave 1 completion)*
+
+- [ ] 02-04-PLAN.md — P&L slice: snapshots (startup/30s/post-trade, shared lock), GET /api/portfolio/history, P&L chart (PORT-07, PORT-08, VIS-02)
+- [ ] 02-05-PLAN.md — Live positions table: stable sort, row selection, fill highlight, shared header formula (UI-09, PORT-06)
+
+**Wave 3** *(blocked on Wave 2 completion)*
+
+- [ ] 02-06-PLAN.md — Phase gate (suites, build, live HTTP smoke) and human verification
 **UI hint**: yes
 
 ### Phase 3: AI Chat Copilot
@@ -105,6 +120,6 @@ Plans:
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
 | 1. Live Streaming Terminal | 9/9 | Complete    | 2026-11-24 |
-| 2. Trading & Portfolio | 0/TBD | Not started | - |
+| 2. Trading & Portfolio | 0/6 | Planned | - |
 | 3. AI Chat Copilot | 0/TBD | Not started | - |
 | 4. Packaging & E2E | 0/TBD | Not started | - |

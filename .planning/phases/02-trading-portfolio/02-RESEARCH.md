@@ -541,7 +541,7 @@ Do NOT reset the timer on repeated errors (that would postpone offline forever).
 | A4 | HTTP 409 for state conflicts (cash/shares/no price) and 400 for input errors | API contract | Frontend/Phase 3 map by `code`, not status; low risk |
 | A5 | Skipping snapshots when any position is unpriced is acceptable (a missing point vs a false one) | Pattern 3 | A gap in the chart during a Massive outage |
 
-## Open Questions
+## Open Questions (RESOLVED)
 
 1. **Should post-trade snapshots also skip when a *different* position is unpriced?** (RESOLVED) Yes — same rule everywhere: skip and log; the next 30s tick fills in. The just-traded ticker is always priced.
 2. **Where does the shared lock live?** (RESOLVED) Created in `create_app`, injected into `WatchlistService`, `TradeService`, `SnapshotService`; `WatchlistService` gets a defaulted `lock` argument so Phase 1 tests keep passing.
@@ -549,7 +549,7 @@ Do NOT reset the timer on repeated errors (that would postpone offline forever).
 4. **Downsampling?** (RESOLVED) Server-side last-per-bucket cap, default 2000 points, `max_points` query param; no retention pruning this phase.
 5. **Periodic portfolio refetch?** (RESOLVED) Not required: trade responses carry the portfolio; add a 30s `refreshPortfolio()` interval only inside the P&L chart's refresh timer if cheap (the history fetch already runs every 30s) — optional.
 6. **Selected-ticker handling for held-but-unwatched** (RESOLVED) Pitfall 7 (`held` param on `resolveSelection`/`selectAfterRemove`).
-7. **Heatmap tile click selects ticker?** Not specified by decisions; recommended, harmless. (Planner's discretion.)
+7. **Heatmap tile click selects ticker?** (RESOLVED) Yes — clicking a heatmap tile selects that ticker in the main chart, same as a positions row (implemented in plan 02-03).
 
 ## Environment Availability
 
