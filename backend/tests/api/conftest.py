@@ -44,7 +44,7 @@ class StubSource(MarketDataSource):
 
 @pytest.fixture
 def make_app(tmp_path):
-    def _make(source=None, static_dir=None) -> FastAPI:
+    def _make(source=None, static_dir=None, snapshot_interval: float = 30.0) -> FastAPI:
         config = AppConfig(
             db_path=tmp_path / "db" / "finally.db",
             static_dir=static_dir or tmp_path / "no-static",
@@ -53,6 +53,7 @@ def make_app(tmp_path):
             config,
             source=source,
             market_config=MarketDataConfig(simulator_interval=0.05, simulator_seed=1),
+            snapshot_interval=snapshot_interval,
         )
 
     return _make

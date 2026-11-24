@@ -12,6 +12,7 @@ Single worker, no --reload in production. No middleware is installed on purpose
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import logging
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
@@ -32,6 +33,7 @@ from app.market import (
     create_market_data_source,
     create_stream_router,
 )
+from app.services.snapshots import SnapshotService
 from app.services.trades import TradeService
 from app.services.watchlist import WatchlistService
 
@@ -45,6 +47,7 @@ def create_app(
     *,
     source: MarketDataSource | None = None,
     market_config: MarketDataConfig | None = None,
+    snapshot_interval: float = 30.0,
 ) -> FastAPI:
     if not logging.getLogger().handlers:
         logging.basicConfig(level=logging.INFO)
@@ -52,18 +55,23 @@ def create_app(
     config = config or AppConfig.from_env()
     cache = PriceCache()
     source = source or create_market_data_source(cache, market_config)
-    watchlist_service = WatchlistService(config.db_path, cache, source)
     lock = asyncio.Lock()
-    trade_service = TradeService(config.db_path, cache, source, lock)
+    watchlist_service = WatchlistService(config.db_path, cache, source, lock)
+    snapshot_service = SnapshotService(config.db_path, cache, lock, interval=snapshot_interval)
+    trade_service = TradeService(config.db_path, cache, source, lock, snapshots=snapshot_service)
 
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         await asyncio.to_thread(init_db, config.db_path)
         tickers = await asyncio.to_thread(repository.tracked_tickers, config.db_path)
         await source.start(tickers)
+        snap_task = asyncio.create_task(snapshot_service.run(), name="portfolio-snapshots")
         try:
             yield
         finally:
+            snap_task.cancel()
+            with contextlib.suppress(asyncio.CancelledError):
+                await snap_task
             await source.stop()
 
     app = FastAPI(title="FinAlly", lifespan=lifespan)
@@ -73,6 +81,7 @@ def create_app(
     app.state.watchlist_service = watchlist_service
     app.state.trade_service = trade_service
     app.state.trade_lock = lock
+    app.state.snapshot_service = snapshot_service
 
     app.include_router(create_stream_router(cache))
     app.include_router(create_health_router(source))
