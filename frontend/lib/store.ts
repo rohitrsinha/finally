@@ -1,0 +1,198 @@
+import { create } from "zustand";
+
+export type Status = "connecting" | "live" | "reconnecting" | "offline";
+
+export interface WirePrice {
+  ticker: string;
+  price: number;
+  previous_price: number | null;
+  timestamp: number;
+  change: number | null;
+  change_percent: number | null;
+  direction: "up" | "down" | "flat" | null;
+  reference_price: number | null;
+  day_change: number | null;
+  day_change_percent: number | null;
+}
+
+export interface WatchlistItem {
+  ticker: string;
+  price: number | null;
+  previous_price: number | null;
+  timestamp: number | null;
+  change: number | null;
+  change_percent: number | null;
+  direction: "up" | "down" | "flat" | null;
+  reference_price: number | null;
+  day_change: number | null;
+  day_change_percent: number | null;
+}
+
+export type Frame = Record<string, WirePrice>;
+
+export interface FlashState {
+  dir: "up" | "down";
+  seq: number;
+}
+
+export interface TerminalState {
+  status: Status;
+  baselineNext: boolean;
+  stale: boolean;
+  prices: Record<string, number>;
+  dayChange: Record<string, number | null>;
+  dayChangePct: Record<string, number | null>;
+  flash: Record<string, FlashState>;
+  histVersion: Record<string, number>;
+  watchlist: string[] | null;
+  watchlistError: boolean;
+  selected: string | null;
+  setStatus: (status: Status) => void;
+  markOpen: () => void;
+  ingest: (frame: Frame) => void;
+  setWatchlist: (items: WatchlistItem[]) => void;
+  setWatchlistError: (flag: boolean) => void;
+  select: (ticker: string) => void;
+}
+
+// ~2h at 500ms ticks (D-11).
+export const HISTORY_CAP = 14400;
+
+// History lives outside React state; components re-read it when histVersion bumps.
+const history = new Map<string, { t: number[]; p: number[] }>();
+
+export function getHistory(ticker: string): { t: number[]; p: number[] } {
+  let h = history.get(ticker);
+  if (!h) {
+    h = { t: [], p: [] };
+    history.set(ticker, h);
+  }
+  return h;
+}
+
+export function resolveSelection(
+  watchlist: string[],
+  selected: string | null,
+): string | null {
+  if (watchlist.length === 0) return null;
+  if (selected && watchlist.includes(selected)) return selected;
+  return watchlist[0];
+}
+
+type DataState = Pick<
+  TerminalState,
+  | "baselineNext"
+  | "prices"
+  | "dayChange"
+  | "dayChangePct"
+  | "flash"
+  | "histVersion"
+>;
+
+/** Pure-ish reducer (D-09). Only changed tickers get new entries. */
+export function applyFrame(
+  state: DataState,
+  frame: Frame,
+): Partial<TerminalState> {
+  const prices = { ...state.prices };
+  const dayChange = { ...state.dayChange };
+  const dayChangePct = { ...state.dayChangePct };
+  const flash = { ...state.flash };
+  const histVersion = { ...state.histVersion };
+
+  for (const ticker of Object.keys(frame)) {
+    const w = frame[ticker];
+    if (!w || typeof w.price !== "number" || !Number.isFinite(w.price)) continue;
+    const price = w.price;
+    const prev = state.prices[ticker];
+
+    if (!state.baselineNext && prev !== undefined && price !== prev) {
+      flash[ticker] = {
+        dir: price > prev ? "up" : "down",
+        seq: (state.flash[ticker]?.seq ?? 0) + 1,
+      };
+    }
+
+    prices[ticker] = price;
+    if (w.day_change !== undefined) dayChange[ticker] = w.day_change;
+    if (w.day_change_percent !== undefined) {
+      dayChangePct[ticker] = w.day_change_percent;
+    }
+
+    const h = getHistory(ticker);
+    const lastP = h.p.length ? h.p[h.p.length - 1] : undefined;
+    if (lastP === undefined || lastP !== price) {
+      h.t.push(w.timestamp);
+      h.p.push(price);
+      if (h.p.length > HISTORY_CAP) {
+        const over = h.p.length - HISTORY_CAP;
+        h.t.splice(0, over);
+        h.p.splice(0, over);
+      }
+      histVersion[ticker] = (histVersion[ticker] ?? 0) + 1;
+    }
+  }
+
+  return {
+    prices,
+    dayChange,
+    dayChangePct,
+    flash,
+    histVersion,
+    baselineNext: false,
+    stale: false,
+  };
+}
+
+const initialData = () => ({
+  status: "connecting" as Status,
+  baselineNext: false,
+  stale: true,
+  prices: {} as Record<string, number>,
+  dayChange: {} as Record<string, number | null>,
+  dayChangePct: {} as Record<string, number | null>,
+  flash: {} as Record<string, FlashState>,
+  histVersion: {} as Record<string, number>,
+  watchlist: null as string[] | null,
+  watchlistError: false,
+  selected: null as string | null,
+});
+
+export const useTerminalStore = create<TerminalState>((set, get) => ({
+  ...initialData(),
+  setStatus: (status) =>
+    set(status === "live" ? { status } : { status, stale: true }),
+  markOpen: () => set({ status: "live", baselineNext: true }),
+  ingest: (frame) => set(applyFrame(get(), frame)),
+  setWatchlist: (items) => {
+    const s = get();
+    const tickers = items.map((i) => i.ticker);
+    const prices = { ...s.prices };
+    const dayChange = { ...s.dayChange };
+    const dayChangePct = { ...s.dayChangePct };
+    for (const it of items) {
+      if (prices[it.ticker] === undefined && typeof it.price === "number") {
+        prices[it.ticker] = it.price;
+      }
+      if (dayChangePct[it.ticker] === undefined && it.day_change_percent !== null) {
+        dayChangePct[it.ticker] = it.day_change_percent;
+        dayChange[it.ticker] = it.day_change;
+      }
+    }
+    set({
+      watchlist: tickers,
+      watchlistError: false,
+      prices,
+      dayChange,
+      dayChangePct,
+      selected: resolveSelection(tickers, s.selected),
+    });
+  },
+  setWatchlistError: (flag) => set({ watchlistError: flag }),
+  select: (ticker) => set({ selected: ticker }),
+}));
+
+export function resetStoreForTests(): void {
+  history.clear();
+  useTerminalStore.setState(initialData());
+}
