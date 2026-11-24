@@ -1,0 +1,152 @@
+@import "tailwindcss";
+
+@theme {
+  --color-page: #0d1117;
+  --color-panel: #1a1a2e;
+  --color-panel-hover: #23233d;
+  --color-panel-selected: #202040;
+  --color-line: #2d3348;
+  --color-fg: #e6edf3;
+  --color-muted: #8b95a7;
+  --color-accent: #ecad0a;
+  --color-primary: #209dd7;
+  --color-submit: #753991;
+  --color-up: #3fb950;
+  --color-down: #f85149;
+  --color-warn: #d29922;
+  --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-jetbrains), ui-monospace, monospace;
+}
+
+html,
+body {
+  background: var(--color-page);
+  color: var(--color-fg);
+  font-family: var(--font-sans);
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.num {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+* {
+  scrollbar-width: thin;
+  scrollbar-color: #2d3348 transparent;
+}
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-thumb {
+  background: #2d3348;
+  border-radius: 3px;
+}
+
+@keyframes shimmer {
+  0% {
+    background-position: -160px 0;
+  }
+  100% {
+    background-position: 160px 0;
+  }
+}
+
+@keyframes pulse-dot {
+  0% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0.4;
+  }
+}
+
+.shimmer {
+  background-color: #23233d;
+  background-image: linear-gradient(
+    90deg,
+    #23233d 0,
+    #2d3348 80px,
+    #23233d 160px
+  );
+  background-size: 160px 100%;
+  background-repeat: no-repeat;
+  animation: shimmer 1.2s linear infinite;
+}
+
+.pulse-dot {
+  animation: pulse-dot 1s ease-in-out infinite alternate;
+}
+
+/* Terminal grid shell (D-01, D-04). Areas: header / watch / chart / portfolio / chat. */
+.terminal-grid {
+  display: grid;
+  gap: 4px;
+  grid-template-columns: 1fr;
+  grid-template-areas:
+    "header"
+    "watch"
+    "chart"
+    "portfolio";
+  grid-template-rows: 48px auto 320px auto;
+  min-height: 100vh;
+}
+.terminal-grid > .area-watch {
+  grid-area: watch;
+  max-height: 320px;
+  min-height: 0;
+}
+.terminal-grid > .area-chart {
+  grid-area: chart;
+  min-height: 0;
+}
+.terminal-grid > .area-portfolio {
+  grid-area: portfolio;
+  min-height: 0;
+  display: grid;
+  gap: 4px;
+  grid-template-columns: 1fr;
+}
+.terminal-grid > .area-portfolio > * {
+  min-height: 240px;
+}
+.terminal-grid > .area-header {
+  grid-area: header;
+}
+
+@media (min-width: 1024px) {
+  .terminal-grid {
+    height: 100vh;
+    overflow: hidden;
+    grid-template-columns: 320px 1fr 0px;
+    grid-template-areas:
+      "header header header"
+      "watch chart chat"
+      "watch portfolio chat";
+    grid-template-rows: 48px minmax(280px, 58fr) 42fr;
+  }
+  .terminal-grid > .area-watch {
+    max-height: none;
+  }
+  .terminal-grid > .area-portfolio {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .terminal-grid > .area-portfolio > * {
+    min-height: 0;
+  }
+}
+
+@media (min-width: 1280px) {
+  .terminal-grid {
+    grid-template-columns: 360px 1fr 0px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .shimmer,
+  .pulse-dot {
+    animation: none;
+  }
+}
