@@ -22,6 +22,12 @@ class PositionRow:
     avg_cost: float
 
 
+@dataclass(frozen=True)
+class SnapshotRow:
+    time: float
+    total_value: float
+
+
 def list_watchlist(db_path: Path | str, *, user_id: str = DEFAULT_USER_ID) -> list[str]:
     with connect(db_path) as conn:
         rows = conn.execute(
@@ -204,3 +210,35 @@ def apply_trade(
         "total": float(total),
         "executed_at": now,
     }
+
+
+def insert_snapshot(
+    db_path: Path | str,
+    total_value: float,
+    *,
+    user_id: str = DEFAULT_USER_ID,
+    recorded_at: str | None = None,
+) -> None:
+    stamp = recorded_at or datetime.now(UTC).isoformat(timespec="microseconds")
+    with connect(db_path) as conn:
+        with conn:
+            conn.execute(
+                "INSERT INTO portfolio_snapshots (id, user_id, total_value, recorded_at) "
+                "VALUES (?, ?, ?, ?)",
+                (str(uuid4()), user_id, float(total_value), stamp),
+            )
+
+
+def list_snapshots(
+    db_path: Path | str, *, user_id: str = DEFAULT_USER_ID
+) -> list[SnapshotRow]:
+    with connect(db_path) as conn:
+        rows = conn.execute(
+            "SELECT total_value, recorded_at FROM portfolio_snapshots "
+            "WHERE user_id = ? ORDER BY recorded_at, rowid",
+            (user_id,),
+        ).fetchall()
+    return [
+        SnapshotRow(datetime.fromisoformat(r["recorded_at"]).timestamp(), float(r["total_value"]))
+        for r in rows
+    ]

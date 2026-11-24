@@ -10,6 +10,7 @@ from pathlib import Path
 from app.db import repository
 from app.market import MarketDataSource, PriceCache, normalize_ticker
 from app.services.portfolio import get_portfolio
+from app.services.snapshots import SnapshotService
 from app.services.trade_errors import TradeError
 
 __all__ = ["MAX_QTY", "TradeError", "TradeService", "parse_quantity"]
@@ -43,7 +44,10 @@ class TradeService:
         cache: PriceCache,
         source: MarketDataSource,
         lock: asyncio.Lock,
+        *,
+        snapshots: SnapshotService | None = None,
     ) -> None:
+        self._snapshots = snapshots
         self._db_path = db_path
         self._cache = cache
         self._source = source
@@ -72,6 +76,11 @@ class TradeService:
             )
             await self._sync_tracking_locked(t, s)
             portfolio = await asyncio.to_thread(get_portfolio, self._db_path, self._cache)
+            if self._snapshots is not None:
+                try:
+                    await self._snapshots._record_locked()
+                except Exception:
+                    logger.exception("post-trade snapshot failed")
         return {"trade": trade, "portfolio": portfolio}
 
     async def _sync_tracking_locked(self, ticker: str, side: str) -> None:
