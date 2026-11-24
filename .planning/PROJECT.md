@@ -17,17 +17,20 @@ FinAlly (Finance Ally) is a visually stunning, single-container AI trading works
 - ✓ SSE endpoint factory `create_stream_router()` for `GET /api/stream/prices` (named `prices` events, `id:` lines, `retry: 1000`, 15s `: ping` heartbeat) — existing (not yet mounted in an app)
 - ✓ `normalize_ticker()` shared ticker validation — existing
 - ✓ 155 backend unit tests for market data, 99% coverage — existing
+- ✓ SQLite persistence at `db/finally.db`: lazy init + seed of default user ($10,000) and 10 tickers only on a fresh DB; data persists across server restarts — Phase 1 (in-container persistence deferred to Phase 4)
+- ✓ Batched `PriceCache.update_many()` (one version bump per simulator step / Massive poll) — Phase 1
+- ✓ FastAPI app shell on port 8000 serving `/api/*`, `/api/stream/prices` SSE and the static Next.js export; JSON 404 for unknown `/api` paths; graceful shutdown with open SSE clients (`--timeout-graceful-shutdown 3`) — Phase 1
+- ✓ Health endpoint `GET /api/health` — Phase 1
+- ✓ Watchlist CRUD (GET/POST/DELETE) kept in sync with the market source; tracked tickers = watchlist ∪ held positions; pending state for unpriced tickers — Phase 1
+- ✓ Live streaming terminal UI: dark terminal grid, price-cell flash, daily change %, SVG sparklines, connection indicator, main chart (Lightweight Charts v5), header cash/total value, add/remove watchlist — Phase 1
 
 ### Active
 
-- [ ] FastAPI app entry point (lifespan starts market source + 30s snapshot task, mounts SSE router, REST routes, and static frontend on port 8000)
-- [ ] SQLite persistence at `db/finally.db` with lazy init + seeding (schema per PLAN.md §7, all tables carry `user_id="default"`)
+- [ ] 30s portfolio snapshot background task in the app lifespan (app shell itself validated in Phase 1)
 - [ ] Portfolio: market-order trade execution (buy/sell, fractional shares, cash/share validation), positions with avg cost, unrealized P&L, total value
 - [ ] Portfolio snapshots every 30s and after each trade; history endpoint for P&L chart
-- [ ] Watchlist CRUD (API + keeps market data source tickers in sync); seeded with 10 default tickers
 - [ ] LLM chat: LiteLLM → OpenRouter `openrouter/openai/gpt-oss-120b` via Cerebras (cerebras-inference skill), structured output `{message, trades, watchlist_changes}`, auto-execution with validation errors reported back, history in `chat_messages`
 - [ ] `LLM_MOCK=true` deterministic mock responses for tests
-- [ ] Health endpoint `GET /api/health`
 - [ ] Next.js TypeScript static-export frontend with Tailwind dark theme: watchlist with price flashes + sparklines + daily change %, main chart for selected ticker, portfolio heatmap (treemap), P&L chart, positions table, trade bar, collapsible AI chat panel with inline action confirmations, header with live total value / cash / connection status dot
 - [ ] Multi-stage Dockerfile (Node 20 → Python 3.12 + uv), named volume for SQLite, optional docker-compose.yml
 - [ ] Start/stop scripts: `scripts/start_mac.sh`, `stop_mac.sh`, `start_windows.ps1`, `stop_windows.ps1` (idempotent)
@@ -94,4 +97,4 @@ This document evolves at phase transitions and milestone boundaries.
 4. Update Context with current state
 
 ---
-*Last updated: 2026-11-23 after initialization*
+*Last updated: 2026-11-24 after Phase 1 (Live Streaming Terminal)*

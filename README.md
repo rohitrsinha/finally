@@ -27,19 +27,14 @@ Single Docker container serving everything on port 8000:
 
 | Component | State |
 |---|---|
-| Market data (simulator, Massive client, price cache, SSE stream) | ✅ Built and reviewed: 155 tests, 99% coverage. See `planning/MARKET_DATA_SUMMARY.md` |
-| Database, portfolio/watchlist/chat APIs, LLM integration | ⏳ Not started |
-| Frontend | ⏳ Not started |
-| Dockerfile, start/stop scripts, E2E tests | ⏳ Not started |
+| Market data (simulator, Massive client, price cache, SSE stream) | ✅ Built: batched cache writes added in Phase 1 |
+| Database, watchlist API, health, read-only portfolio API | ✅ Phase 1 |
+| Frontend: live streaming terminal (watchlist, flashes, sparklines, main chart, header) | ✅ Phase 1 |
+| Trading, positions, heatmap, P&L chart | ⏳ Phase 2 |
+| AI chat (LLM integration) | ⏳ Phase 3 |
+| Final Dockerfile, start/stop scripts, E2E tests | ⏳ Phase 4 (skeleton Dockerfile exists, not yet built) |
 
-The Quick Start below describes the target workflow. It needs the Dockerfile, which isn't written yet. For now you can run the backend tests and the market data demo:
-
-```bash
-cd backend
-uv sync --extra dev
-uv run --extra dev pytest          # 155 tests
-uv run market_data_demo.py         # live terminal dashboard of simulated prices
-```
+See **Running locally (Phase 1)** below to run the app and tests today.
 
 ## Running locally (Phase 1)
 
