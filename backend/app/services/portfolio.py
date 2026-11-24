@@ -25,9 +25,10 @@ def value_portfolio(positions: list[PositionRow], cash: float, cache: PriceCache
         items.append(
             {
                 "ticker": pos.ticker,
+                "priced": cached is not None,
                 "quantity": pos.quantity,
-                "avg_cost": round(pos.avg_cost, 2),
-                "current_price": round(price, 2),
+                "avg_cost": round(pos.avg_cost, 4),
+                "current_price": round(price, 4),
                 "market_value": round(market_value, 2),
                 "unrealized_pnl": round(pnl, 2),
                 "unrealized_pnl_percent": round(pct, 2),
