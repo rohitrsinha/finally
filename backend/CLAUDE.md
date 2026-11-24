@@ -24,6 +24,7 @@ from app.market import (
 
 - **`PriceCache`** — Thread-safe in-memory store. Key methods:
   - `update(ticker, price, timestamp=None, reference_price=None) -> PriceUpdate` (reference price is kept from the previous update when omitted; prices are rounded to cents, or 4 decimals below $1)
+  - `update_many(items, timestamp=None) -> list[PriceUpdate]` — items are `(ticker, price[, reference_price[, timestamp]])`; one version bump per call; the simulator and Massive poller write each step/poll as one batch so SSE frames are consistent
   - `get(ticker) -> PriceUpdate | None`
   - `get_price(ticker) -> float | None`
   - `get_all() -> dict[str, PriceUpdate]`

@@ -222,3 +222,28 @@ class TestSimulatorLifecycleRegressions:
     async def test_non_positive_interval_rejected(self):
         with pytest.raises(ValueError):
             SimulatorDataSource(price_cache=PriceCache(), update_interval=0)
+
+
+@pytest.mark.asyncio
+class TestSimulatorBatching:
+    """FND-02: each simulator step / seed is one cache version bump."""
+
+    async def test_seeding_bumps_version_once(self):
+        """start() over 10 tickers seeds the cache with a single version bump."""
+        cache = PriceCache()
+        source = SimulatorDataSource(price_cache=cache, update_interval=60)
+        tickers = [f"T{i}" for i in range(10)]
+        await source.start(tickers)
+        assert len(cache) == 10
+        assert cache.version == 1
+        await source.stop()
+
+    async def test_apply_step_bumps_version_once(self):
+        """One _apply_step() advances the version by exactly 1."""
+        cache = PriceCache()
+        source = SimulatorDataSource(price_cache=cache, update_interval=60)
+        await source.start(["AAPL", "GOOGL", "MSFT"])
+        v0 = cache.version
+        source._apply_step()
+        assert cache.version == v0 + 1
+        await source.stop()

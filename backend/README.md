@@ -11,7 +11,7 @@ For the market data API (types, lifecycle rules, SSE frame format), see [`CLAUDE
 - `app/` - Application code
   - `market/` - Market data subsystem
     - `models.py` - `PriceUpdate` dataclass and `round_price()` helper
-    - `cache.py` - Thread-safe price cache
+    - `cache.py` - Thread-safe price cache (`update()` per ticker, `update_many(items, timestamp=None)` for batches: one version bump per call; the simulator and Massive poller write each step/poll as one batch so SSE frames are consistent)
     - `interface.py` - `MarketDataSource` abstract interface and `normalize_ticker()`
     - `simulator.py` - GBM-based market simulator
     - `massive_client.py` - Massive/Polygon.io REST poller

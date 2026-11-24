@@ -244,6 +244,7 @@ class MassiveDataSource(MarketDataSource):
         self._failures = 0
         tracked = set(self._tickers)  # re-read: drop tickers removed mid-flight
         seen: set[str] = set()
+        batch: list[tuple[str, float, float | None, float | None]] = []
         for snap in snapshots or []:
             quote = parse_snapshot(snap)
             if quote is None:
@@ -254,13 +255,10 @@ class MassiveDataSource(MarketDataSource):
                 continue
             if quote.ticker not in tracked:
                 continue
-            self._cache.update(
-                ticker=quote.ticker,
-                price=quote.price,
-                timestamp=quote.timestamp,
-                reference_price=quote.reference_price,
-            )
+            batch.append((quote.ticker, quote.price, quote.reference_price, quote.timestamp))
             seen.add(quote.ticker)
+        if batch:
+            self._cache.update_many(batch)
 
         self._missing = (set(tickers) & tracked) - seen
         if self._missing:
