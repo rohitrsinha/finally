@@ -69,9 +69,9 @@ Plans:
 Plans:
 **Wave 1**
 
-- [ ] 02-01-PLAN.md — Trade slice: TradeService + BEGIN IMMEDIATE transaction, POST /api/portfolio/trade, trade bar in its grid slot (PORT-01..05, UI-08)
-- [ ] 02-02-PLAN.md — Phase 1 carry-over fixes: no flash on mount, held-aware ticker clearing, OFFLINE after 10s, serialized watchlist with rollback (D-17..D-20)
-- [ ] 02-03-PLAN.md — Shared valuation + priced flag, custom squarified heatmap, one file per portfolio panel (PORT-06, VIS-01)
+- [x] 02-01-PLAN.md — Trade slice: TradeService + BEGIN IMMEDIATE transaction, POST /api/portfolio/trade, trade bar in its grid slot (PORT-01..05, UI-08)
+- [x] 02-02-PLAN.md — Phase 1 carry-over fixes: no flash on mount, held-aware ticker clearing, OFFLINE after 10s, serialized watchlist with rollback (D-17..D-20)
+- [x] 02-03-PLAN.md — Shared valuation + priced flag, custom squarified heatmap, one file per portfolio panel (PORT-06, VIS-01)
 
 **Wave 2** *(blocked on Wave 1 completion)*
 
@@ -120,6 +120,6 @@ Plans:
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
 | 1. Live Streaming Terminal | 9/9 | Complete    | 2026-11-24 |
-| 2. Trading & Portfolio | 0/6 | Planned | - |
+| 2. Trading & Portfolio | 3/6 | In Progress|  |
 | 3. AI Chat Copilot | 0/TBD | Not started | - |
 | 4. Packaging & E2E | 0/TBD | Not started | - |
