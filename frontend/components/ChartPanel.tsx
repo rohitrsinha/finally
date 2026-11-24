@@ -40,12 +40,11 @@ function Strip({ ticker }: { ticker: string }) {
 }
 
 export function ChartPanel() {
-  const watchlist = useTerminalStore((s) => s.watchlist);
   const selected = useTerminalStore((s) => s.selected);
   const points = useTerminalStore((s) =>
     s.selected ? (s.histVersion[s.selected] ?? 0) : 0,
   );
-  const empty = selected === null || (watchlist !== null && watchlist.length === 0);
+  const empty = selected === null;
 
   return (
     <Panel title="CHART" right="SINCE PAGE LOAD" testId="chart-panel">

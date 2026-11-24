@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("@/lib/api", () => ({ apiJson: vi.fn(), executeTrade: vi.fn() }));
 import { apiJson, executeTrade } from "@/lib/api";
+import { resetStoreForTests, useTerminalStore } from "@/lib/store";
 import {
   applyTradeResult,
   submitTrade,
@@ -90,5 +91,31 @@ describe("applyTradeResult", () => {
     applyTradeResult(res(1));
     resetPortfolioForTests();
     expect(usePortfolioStore.getState().lastFill).toBeNull();
+  });
+});
+
+describe("held sync", () => {
+  const mk = (tickers: string[]) => ({
+    cash_balance: 1,
+    total_value: 1,
+    total_unrealized_pnl: 0,
+    positions: tickers.map((t) => ({
+      ticker: t,
+      quantity: 1,
+      avg_cost: 1,
+      current_price: 1,
+      market_value: 1,
+      unrealized_pnl: 0,
+      unrealized_pnl_percent: 0,
+    })),
+  });
+  it("follows the portfolio positions", async () => {
+    resetStoreForTests();
+    mocked.mockResolvedValue(mk(["AAPL", "PYPL"]));
+    await loadPortfolio();
+    expect(useTerminalStore.getState().held).toEqual(["AAPL", "PYPL"]);
+    mocked.mockResolvedValue(mk(["AAPL"]));
+    await loadPortfolio();
+    expect(useTerminalStore.getState().held).toEqual(["AAPL"]);
   });
 });
