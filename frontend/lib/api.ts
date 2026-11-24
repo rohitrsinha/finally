@@ -1,3 +1,4 @@
+import type { TradeResult, TradeSide } from "@/lib/portfolio";
 import type { WatchlistItem } from "@/lib/store";
 
 export class ApiError extends Error {
@@ -41,6 +42,18 @@ export function addTicker(ticker: string): Promise<WatchlistItem> {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ ticker }),
+  });
+}
+
+export function executeTrade(body: {
+  ticker: string;
+  side: TradeSide;
+  quantity: number;
+}): Promise<TradeResult> {
+  return apiJson<TradeResult>("/api/portfolio/trade", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
   });
 }
 

@@ -4,10 +4,12 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from datetime import UTC, datetime
+from decimal import ROUND_HALF_UP, Decimal
 from pathlib import Path
 from uuid import uuid4
 
 from app.market import normalize_ticker
+from app.services.trade_errors import TradeError
 
 from .connection import connect
 from .schema import DEFAULT_USER_ID
@@ -101,3 +103,104 @@ def list_positions(
             (user_id,),
         ).fetchall()
     return [PositionRow(r["ticker"], float(r["quantity"]), float(r["avg_cost"])) for r in rows]
+
+
+def is_watched(db_path: Path | str, ticker: str, *, user_id: str = DEFAULT_USER_ID) -> bool:
+    with connect(db_path) as conn:
+        row = conn.execute(
+            "SELECT 1 FROM watchlist WHERE user_id = ? AND ticker = ?", (user_id, ticker)
+        ).fetchone()
+    return row is not None
+
+
+_Q4 = Decimal("0.0001")
+_CENT = Decimal("0.01")
+_AVG = Decimal("0.000001")
+
+
+def apply_trade(
+    db_path: Path | str,
+    *,
+    ticker: str,
+    side: str,
+    quantity: Decimal,
+    price: Decimal,
+    user_id: str = DEFAULT_USER_ID,
+) -> dict:
+    """Atomically apply a trade (position, cash, trades row) in one write transaction."""
+    now = datetime.now(UTC).isoformat(timespec="microseconds")
+    trade_id = str(uuid4())
+    with connect(db_path) as conn:
+        conn.isolation_level = None  # we own BEGIN/COMMIT
+        conn.execute("BEGIN IMMEDIATE")
+        try:
+            cash = Decimal(
+                repr(
+                    conn.execute(
+                        "SELECT cash_balance FROM users_profile WHERE id = ?", (user_id,)
+                    ).fetchone()["cash_balance"]
+                )
+            )
+            row = conn.execute(
+                "SELECT id, quantity, avg_cost FROM positions WHERE user_id = ? AND ticker = ?",
+                (user_id, ticker),
+            ).fetchone()
+            held = Decimal(repr(row["quantity"])).quantize(_Q4) if row else Decimal(0)
+            avg = Decimal(repr(row["avg_cost"])) if row else Decimal(0)
+            total = (quantity * price).quantize(_CENT, ROUND_HALF_UP)
+            if side == "buy":
+                if total > cash:
+                    raise TradeError(
+                        "insufficient_cash",
+                        f"Not enough cash to buy {quantity.normalize():f} {ticker}",
+                        available_cash=float(cash),
+                    )
+                new_qty = held + quantity
+                new_avg = (held * avg + quantity * price) / new_qty
+                new_cash = cash - total
+            else:
+                if quantity > held:
+                    raise TradeError(
+                        "insufficient_shares",
+                        f"Not enough shares of {ticker} to sell",
+                        held_quantity=float(held),
+                    )
+                new_qty, new_avg, new_cash = held - quantity, avg, cash + total
+            avg_f = float(new_avg.quantize(_AVG))
+            if new_qty == 0:
+                conn.execute(
+                    "DELETE FROM positions WHERE user_id = ? AND ticker = ?", (user_id, ticker)
+                )
+            elif row:
+                conn.execute(
+                    "UPDATE positions SET quantity = ?, avg_cost = ?, updated_at = ? WHERE id = ?",
+                    (float(new_qty), avg_f, now, row["id"]),
+                )
+            else:
+                conn.execute(
+                    "INSERT INTO positions (id, user_id, ticker, quantity, avg_cost, updated_at) "
+                    "VALUES (?, ?, ?, ?, ?, ?)",
+                    (str(uuid4()), user_id, ticker, float(new_qty), avg_f, now),
+                )
+            conn.execute(
+                "UPDATE users_profile SET cash_balance = ? WHERE id = ?",
+                (float(new_cash), user_id),
+            )
+            conn.execute(
+                "INSERT INTO trades (id, user_id, ticker, side, quantity, price, executed_at) "
+                "VALUES (?, ?, ?, ?, ?, ?, ?)",
+                (trade_id, user_id, ticker, side, float(quantity), float(price), now),
+            )
+            conn.execute("COMMIT")
+        except BaseException:
+            conn.execute("ROLLBACK")
+            raise
+    return {
+        "id": trade_id,
+        "ticker": ticker,
+        "side": side,
+        "quantity": float(quantity),
+        "price": float(price),
+        "total": float(total),
+        "executed_at": now,
+    }

@@ -1,4 +1,34 @@
-import { fmtPct, fmtPrice, fmtSignedPrice, fmtUsd, signOf } from "@/lib/format";
+import {
+  fmtPct,
+  fmtPrice,
+  fmtQty,
+  fmtSignedPrice,
+  fmtSignedUsd,
+  fmtUsd,
+  signOf,
+} from "@/lib/format";
+
+describe("fmtQty", () => {
+  it("formats up to 4dp with separators", () => {
+    expect(fmtQty(5)).toBe("5");
+    expect(fmtQty(2.5)).toBe("2.5");
+    expect(fmtQty(0.0001)).toBe("0.0001");
+    expect(fmtQty(1234.5)).toBe("1,234.5");
+    expect(fmtQty(1.23456)).toBe("1.2346");
+    expect(fmtQty(NaN)).toBe("—");
+    expect(fmtQty(undefined)).toBe("—");
+  });
+});
+
+describe("fmtSignedUsd", () => {
+  it("signs and rounds", () => {
+    expect(fmtSignedUsd(12.34)).toBe("+$12.34");
+    expect(fmtSignedUsd(-5.6)).toBe("-$5.60");
+    expect(fmtSignedUsd(0)).toBe("$0.00");
+    expect(fmtSignedUsd(-0.001)).toBe("$0.00");
+    expect(fmtSignedUsd(null)).toBe("—");
+  });
+});
 
 describe("fmtPrice", () => {
   it("formats with separators and 2dp", () => {

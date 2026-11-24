@@ -32,6 +32,7 @@ from app.market import (
     create_market_data_source,
     create_stream_router,
 )
+from app.services.trades import TradeService
 from app.services.watchlist import WatchlistService
 
 logger = logging.getLogger(__name__)
@@ -52,6 +53,8 @@ def create_app(
     cache = PriceCache()
     source = source or create_market_data_source(cache, market_config)
     watchlist_service = WatchlistService(config.db_path, cache, source)
+    lock = asyncio.Lock()
+    trade_service = TradeService(config.db_path, cache, source, lock)
 
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
@@ -68,11 +71,13 @@ def create_app(
     app.state.price_cache = cache
     app.state.source = source
     app.state.watchlist_service = watchlist_service
+    app.state.trade_service = trade_service
+    app.state.trade_lock = lock
 
     app.include_router(create_stream_router(cache))
     app.include_router(create_health_router(source))
     app.include_router(create_watchlist_router(watchlist_service))
-    app.include_router(create_portfolio_router(config.db_path, cache))
+    app.include_router(create_portfolio_router(config.db_path, cache, trade_service))
 
     async def api_not_found() -> JSONResponse:
         return JSONResponse({"detail": "Not found"}, status_code=404)
