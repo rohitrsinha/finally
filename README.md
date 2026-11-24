@@ -41,6 +41,31 @@ uv run --extra dev pytest          # 155 tests
 uv run market_data_demo.py         # live terminal dashboard of simulated prices
 ```
 
+## Running locally (Phase 1)
+
+Build the static frontend, then serve it with the backend on one port:
+
+```bash
+cd frontend && npm ci && npm run build
+cd ../backend && uv sync --extra dev
+uv run uvicorn app.main:create_app --factory --port 8000 --timeout-graceful-shutdown 3
+# Open http://localhost:8000
+```
+
+Tests:
+
+```bash
+cd backend && uv run --extra dev pytest -q
+cd frontend && npx vitest run
+```
+
+Docker (skeleton image; finalized in Phase 4):
+
+```bash
+docker build -t finally .
+docker run --rm -v finally-data:/app/db -p 8000:8000 --env-file .env finally
+```
+
 ## Quick Start (target)
 
 ```bash
