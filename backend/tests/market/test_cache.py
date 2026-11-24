@@ -170,3 +170,82 @@ class TestSubDollarRounding:
     def test_dollar_and_above_round_to_cents(self):
         cache = PriceCache()
         assert cache.update("X", 1.23456).price == 1.23
+
+
+class TestPriceCacheUpdateMany:
+    """Unit tests for the batched PriceCache.update_many."""
+
+    def test_single_version_bump(self):
+        """Three items bump the version exactly once and return updates in order."""
+        cache = PriceCache()
+        v0 = cache.version
+        result = cache.update_many([("AAPL", 190.0), ("GOOGL", 175.0), ("MSFT", 420.0)])
+        assert cache.version == v0 + 1
+        assert [u.ticker for u in result] == ["AAPL", "GOOGL", "MSFT"]
+
+    def test_empty_batch_no_bump(self):
+        """An empty batch leaves the version unchanged."""
+        cache = PriceCache()
+        v0 = cache.version
+        assert cache.update_many([]) == []
+        assert cache.version == v0
+
+    def test_get_all_sees_whole_batch(self):
+        """One get_all() after a batch contains all tickers with batch prices."""
+        cache = PriceCache()
+        items = [(f"T{i}", 10.0 + i) for i in range(10)]
+        cache.update_many(items)
+        snap = cache.get_all()
+        assert {t: u.price for t, u in snap.items()} == dict(items)
+
+    def test_reference_price_preserved(self):
+        """Omitted reference_price keeps the previously cached one."""
+        cache = PriceCache()
+        cache.update("AAPL", 190.0, reference_price=185.0)
+        cache.update_many([("AAPL", 191.0)])
+        assert cache.get("AAPL").reference_price == 185.0
+
+    def test_first_sight_is_flat(self):
+        """First sight via update_many has previous_price == price."""
+        cache = PriceCache()
+        (u,) = cache.update_many([("AAPL", 190.0)])
+        assert u.previous_price == 190.0
+        assert u.direction == "flat"
+
+    def test_timestamps(self):
+        """Per-item timestamp wins, then batch timestamp, else time.time()."""
+        cache = PriceCache()
+        a, b = cache.update_many([("A", 1.0, None, 5.0), ("B", 2.0)], timestamp=9.0)
+        assert a.timestamp == 5.0
+        assert b.timestamp == 9.0
+        (c,) = cache.update_many([("C", 3.0)])
+        assert c.timestamp > 1_000_000
+
+    def test_no_half_applied_batch_visible(self):
+        """A concurrent reader never observes a partially applied batch."""
+        import threading
+
+        cache = PriceCache()
+        tickers = [f"T{i}" for i in range(10)]
+        done = threading.Event()
+        bad: list[dict] = []
+
+        def writer():
+            try:
+                for n in range(500):
+                    cache.update_many([(t, float(n + 1)) for t in tickers])
+            finally:
+                done.set()
+
+        def reader():
+            while not done.is_set():
+                snap = cache.get_all()
+                if len({u.price for u in snap.values()}) > 1:
+                    bad.append(snap)
+
+        tw, tr = threading.Thread(target=writer), threading.Thread(target=reader)
+        tr.start()
+        tw.start()
+        tw.join()
+        tr.join()
+        assert not bad
