@@ -42,9 +42,9 @@ Plans:
 
 **Wave 3** *(blocked on Wave 2 completion)*
 
-- [ ] 01-06-PLAN.md — Watchlist editing end to end: POST/DELETE, pending state, add form, remove button
-- [ ] 01-07-PLAN.md — Main chart: Lightweight Charts area series for the selected ticker with header strip
-- [ ] 01-08-PLAN.md — Read-only GET /api/portfolio, header cash/total value, portfolio panel states
+- [x] 01-06-PLAN.md — Watchlist editing end to end: POST/DELETE, pending state, add form, remove button
+- [x] 01-07-PLAN.md — Main chart: Lightweight Charts area series for the selected ticker with header strip
+- [x] 01-08-PLAN.md — Read-only GET /api/portfolio, header cash/total value, portfolio panel states
 
 **Wave 4** *(blocked on Wave 3 completion)*
 
@@ -104,7 +104,7 @@ Plans:
 
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
-| 1. Live Streaming Terminal | 5/9 | In Progress|  |
+| 1. Live Streaming Terminal | 8/9 | In Progress|  |
 | 2. Trading & Portfolio | 0/TBD | Not started | - |
 | 3. AI Chat Copilot | 0/TBD | Not started | - |
 | 4. Packaging & E2E | 0/TBD | Not started | - |
