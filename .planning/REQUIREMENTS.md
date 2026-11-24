@@ -39,8 +39,8 @@
 
 ### Streaming & App Shell
 
-- [ ] **APP-01**: A single FastAPI app on port 8000 serves `/api/*` REST, `GET /api/stream/prices` SSE, and the static Next.js export, with unknown `/api/*` paths returning JSON 404
-- [ ] **APP-02**: `GET /api/health` returns a healthy status for Docker/E2E gating
+- [x] **APP-01**: A single FastAPI app on port 8000 serves `/api/*` REST, `GET /api/stream/prices` SSE, and the static Next.js export, with unknown `/api/*` paths returning JSON 404
+- [x] **APP-02**: `GET /api/health` returns a healthy status for Docker/E2E gating
 - [ ] **APP-03**: The SSE stream never stalls under load — no blocking DB or LLM calls on the event loop; shutdown does not hang on open SSE connections
 
 ### AI Chat (Backend)
@@ -146,8 +146,8 @@ Which phases cover which requirements. Updated during roadmap creation.
 | DB-01 | Phase 1 | Pending |
 | DB-02 | Phase 1 | Pending |
 | DB-03 | Phase 1 | Pending |
-| APP-01 | Phase 1 | Pending |
-| APP-02 | Phase 1 | Pending |
+| APP-01 | Phase 1 | Complete |
+| APP-02 | Phase 1 | Complete |
 | APP-03 | Phase 1 | Pending |
 | WATCH-01 | Phase 1 | Pending |
 | WATCH-02 | Phase 1 | Pending |
