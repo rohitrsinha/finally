@@ -75,8 +75,8 @@ Plans:
 
 **Wave 2** *(blocked on Wave 1 completion)*
 
-- [ ] 02-04-PLAN.md — P&L slice: snapshots (startup/30s/post-trade, shared lock), GET /api/portfolio/history, P&L chart (PORT-07, PORT-08, VIS-02)
-- [ ] 02-05-PLAN.md — Live positions table: stable sort, row selection, fill highlight, shared header formula (UI-09, PORT-06)
+- [x] 02-04-PLAN.md — P&L slice: snapshots (startup/30s/post-trade, shared lock), GET /api/portfolio/history, P&L chart (PORT-07, PORT-08, VIS-02)
+- [x] 02-05-PLAN.md — Live positions table: stable sort, row selection, fill highlight, shared header formula (UI-09, PORT-06)
 
 **Wave 3** *(blocked on Wave 2 completion)*
 
@@ -120,6 +120,6 @@ Plans:
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
 | 1. Live Streaming Terminal | 9/9 | Complete    | 2026-11-24 |
-| 2. Trading & Portfolio | 3/6 | In Progress|  |
+| 2. Trading & Portfolio | 5/6 | In Progress|  |
 | 3. AI Chat Copilot | 0/TBD | Not started | - |
 | 4. Packaging & E2E | 0/TBD | Not started | - |
