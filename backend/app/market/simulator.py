@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 import logging
 import math
+import time
 
 import numpy as np
 
@@ -245,10 +246,12 @@ class SimulatorDataSource(MarketDataSource):
             seed=self._seed,
         )
         # Seed the cache with initial prices so SSE has data immediately
-        for ticker in tickers:
-            price = self._sim.get_price(ticker)
-            if price is not None:
-                self._cache.update(ticker=ticker, price=price)
+        seed_batch = [
+            (ticker, price)
+            for ticker in tickers
+            if (price := self._sim.get_price(ticker)) is not None
+        ]
+        self._cache.update_many(seed_batch)
         self._task = asyncio.create_task(self._run_loop(), name="simulator-loop")
         logger.info("Simulator started with %d tickers", len(tickers))
 
@@ -288,14 +291,17 @@ class SimulatorDataSource(MarketDataSource):
     def get_tickers(self) -> list[str]:
         return self._sim.get_tickers() if self._sim else list(self._pending)
 
+    def _apply_step(self) -> None:
+        """Advance the simulation one step and write all prices as one batch."""
+        if self._sim:
+            prices = self._sim.step()
+            self._cache.update_many(list(prices.items()), timestamp=time.time())
+
     async def _run_loop(self) -> None:
         """Core loop: step the simulation, write to cache, sleep."""
         while True:
             try:
-                if self._sim:
-                    prices = self._sim.step()
-                    for ticker, price in prices.items():
-                        self._cache.update(ticker=ticker, price=price)
+                self._apply_step()
             except Exception:
                 logger.exception("Simulator step failed")
             await asyncio.sleep(self._interval)
