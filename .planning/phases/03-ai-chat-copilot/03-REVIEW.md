@@ -1,8 +1,9 @@
 ---
 phase: 03-ai-chat-copilot
-reviewed: 2026-11-25T20:53:57Z
+reviewed: 2026-11-25T21:29:45Z
+re_reviewed_diff: cf88ede..HEAD
 depth: standard
-files_reviewed: 53
+files_reviewed: 56
 files_reviewed_list:
   - .env.example
   - backend/app/api/chat.py
@@ -46,6 +47,7 @@ files_reviewed_list:
   - frontend/lib/chatCopy.ts
   - frontend/lib/markdown.tsx
   - frontend/lib/portfolio.ts
+  - frontend/lib/stream.ts
   - frontend/lib/watchlist.ts
   - frontend/tests/ChatActions.test.tsx
   - frontend/tests/ChatDock.test.tsx
@@ -56,20 +58,26 @@ files_reviewed_list:
   - frontend/tests/chatStore.test.ts
   - frontend/tests/markdown.test.tsx
   - frontend/tests/portfolio.test.ts
+  - frontend/tests/stream.test.ts
+  - frontend/tests/terminalLayout.test.tsx
   - frontend/tests/watchlist.test.ts
 findings:
-  critical: 1
-  warning: 6
-  info: 7
-  total: 14
+  critical: 0
+  warning: 7
+  info: 9
+  total: 16
+resolved:
+  - CR-01
+  - WR-08
+  - IN-08
 status: issues_found
 ---
 
 # Phase 03: Code Review Report
 
-**Reviewed:** 2026-11-25T20:53:57Z
+**Reviewed:** 2026-11-25T20:53:57Z (full phase); re-reviewed 2026-11-25T21:29:45Z (gap closure, `cf88ede..HEAD`)
 **Depth:** standard
-**Files Reviewed:** 53
+**Files Reviewed:** 56
 **Status:** issues_found
 
 ## Narrative Findings (AI reviewer)
@@ -87,7 +95,10 @@ Known UAT items are not repeated as new findings. These are UAT-1 (chat panel ov
 
 ## Critical Issues
 
-### CR-01: Reopening the chat dock duplicates the entire conversation history
+### CR-01: Reopening the chat dock duplicates the entire conversation history (RESOLVED in 78c6526)
+
+**Status:** Resolved by `78c6526 fix(03-16): load chat history once and merge by id (CR-01)`. `loadChatHistory` now returns early for `"loading"` and `"loaded"`, and the merge drops restored rows and id collisions. Regression tests are in `ChatDock.test.tsx` (wide and narrow collapse/reopen with non-empty history) and `chatStore.test.ts`. One narrower race remains when history is re-fetched while a send is in flight. It is tracked separately as WR-07.
+
 
 **File:** `frontend/lib/chat.ts:92-115`, `frontend/components/ChatPanel.tsx:32-34`, `frontend/components/ChatDock.tsx:66-77`
 **Issue:** `ChatDock` unmounts `ChatPanel` when collapsed (it renders `ChatRail` instead) and mounts it again on open. Each mount runs `useEffect(() => void loadChatHistory(), [])`. `loadChatHistory` only skips the load while `historyStatus === "loading"`. Once history is `"loaded"`, it fetches again and runs `messages: [...restored, ...s.messages]`, and `s.messages` already holds the previously restored rows. The result:
@@ -235,8 +246,88 @@ const OL_RE = /^\s{0,3}(\d+)\.\s+(.*)$/;
 **Issue:** `LLM_MOCK` is parsed with an inline set and logs no warning for invalid values (for example `LLM_MOCK=ture` quietly runs the real client). `LLM_USE_RESPONSE_FORMAT` goes through `_bool_env`, which does warn. This goes against the project convention of logging "Ignoring invalid %s=%r".
 **Fix:** `mock = _bool_env("LLM_MOCK", False)`.
 
+## Gap-closure re-review (2026-11-25)
+
+**Scope:** `git diff cf88ede..HEAD -- frontend/` (commits `6336eff`, `78c6526`, `ec79f93`, `d5736f2`, `698845e`). Files: `app/globals.css`, `lib/chat.ts`, `components/ChatMessage.tsx`, `lib/stream.ts`, and the tests `terminalLayout`, `ChatDock`, `chatStore`, `ChatMessage` and `stream`. The 5 changed test files pass (55 tests).
+
+**Assessment:**
+- **CR-01 is resolved** for the reported flow (collapse/expand and narrow first-open). The `"loaded"` early return is the actual fix. The `!m.restored` filter in the merge is now only defensive, because the only path that re-runs the merge is from `"error"`, and that state never holds restored rows. One race with an in-flight send remains (WR-07).
+- **Grid change (UAT-1):** this is correct. Every flexible track is `minmax(0, 1fr)`, every grid area has `min-width: 0`, and the fixed widths in the UI-SPEC are unchanged. I found no regression.
+- **Bubble alignment (UAT-2):** this is correct. `justify-end`/`justify-start` on the row plus `ml-auto`/`mr-auto` on the column is redundant but harmless. `w-fit max-w-full` keeps the bubble inside the 88% column. The action rows (`w-full`) stretch to the column width, which is what we want.
+- **Hidden-tab SSE pause:**
+  - I found no timer leak. `hideTimer` is cleared on show and the backoff `timer` is cleared on pause.
+  - There is no double-open. `paused` blocks `ensureStream`, and resume clears `paused` before `open`.
+  - It is SSR-safe. `document` is guarded in `ensureStream`, and `onVisibilityChange` only runs from a DOM event.
+  - The OFFLINE timer is cleared on pause, so a hidden tab never escalates to OFFLINE.
+  - Two gaps remain: a tab that loads hidden never releases its connection (WR-08), and one test does not cover the branch it is named after (IN-08).
+
+### WR-07: Re-fetching history while a send is in flight still duplicates the turn
+
+**File:** `frontend/lib/chat.ts:109-115` (history merge), `frontend/lib/chat.ts:169-183` (send success path), `backend/app/services/chat.py:194-200`
+**Issue:** The merge-by-id only dedupes in one direction. History rows win over live messages that are already in the store, but `sendChatMessage` never checks for rows that history has already restored. Here is a sequence that is reachable:
+1. The first history load fails, so `historyStatus` is `"error"`.
+2. The user sends a message. `local-1` is appended and the LLM call takes several seconds.
+3. During that call, the user clicks **Retry** (`ChatPanel.tsx:146`), or collapses and reopens the dock. Either action remounts `ChatPanel` and calls `loadChatHistory()`, which is allowed from `"error"`.
+4. The server has already inserted the user row `U` (`chat.py:197`, before the LLM call), so `U` comes back as a restored row. `local-1` survives the filter because its id differs.
+5. The reply arrives. `local-1` is renamed to `U`, which gives two `U` rows and a duplicate React key. The user's message appears twice, once above the "Earlier conversation" divider and once below it.
+
+If the server finishes before the GET reads the DB but the POST response has not reached the client yet, the assistant row `A` is restored too, and the reply appends `A` a second time.
+**Fix:** Make the reply path idempotent as well, or defer the history load while a send is pending:
+```ts
+// sendChatMessage success
+useChatStore.setState((s) => {
+  const known = new Set(s.messages.filter((m) => m.restored).map((m) => m.id));
+  const msgs = s.messages
+    .filter((m) => !(m.id === localId && known.has(reply.user_message_id)))
+    .map((m) => (m.id === localId ? { ...m, id: reply.user_message_id } : m));
+  if (!known.has(reply.id)) msgs.push({ id: reply.id, role: "assistant", /* ... */ });
+  return { messages: msgs, unread: s.dockOpen ? s.unread : true };
+});
+```
+Add a test that puts history in `"error"`, starts a send, resolves a retried history that contains `U`, then resolves the reply, and asserts that the ids are unique.
+
+### WR-08: A tab opened in the background never releases its SSE connection
+
+**Status:** RESOLVED in 8350dcd (ensureStream starts paused when the document is hidden).
+
+**File:** `frontend/lib/stream.ts:108-119`
+**Issue:** The pause is only armed from a `visibilitychange` event. A tab opened with middle-click or Cmd+click starts out with `document.visibilityState === "hidden"`, and no event fires until the user switches to it. `ensureStream` opens the stream right away and never schedules `pause`. Opening several tickers or links in background tabs, the most common way to get more than 6 tabs, therefore still pins one HTTP/1.1 connection per tab. The visible tab then sits on RECONNECTING, which is the bug that `698845e` set out to fix. The same applies to a tab that is restored hidden at browser startup.
+**Fix:** Check the initial state when the stream is first set up:
+```ts
+if (!visibilityBound && typeof document !== "undefined") {
+  document.addEventListener("visibilitychange", onVisibilityChange);
+  visibilityBound = true;
+  if (document.visibilityState === "hidden") onVisibilityChange();
+}
+```
+Or skip opening entirely when the page starts hidden: set `paused = true` and let the first `visible` event open the stream. Add a test that sets `visibilityState` to `"hidden"` before `ensureStream` and asserts that the stream closes after `HIDDEN_CLOSE_MS`.
+
+### IN-08: The "cancels a pending backoff retry while hidden" test never exercises the timer-only branch
+
+**Status:** RESOLVED in 8350dcd (test now queues the retry before the grace period ends).
+
+**File:** `frontend/tests/stream.test.ts:183-195`
+**Issue:** After `emitError(2)`, the backoff timer is 1000ms, but the test advances `HIDDEN_CLOSE_MS` (3000ms). The retry fires first and opens a new `EventSource`, so `pause()` closes a live `es`. The `timer && !es` branch of `pause()` (`stream.ts:86-87`) is never reached. `expect(last().closed)` passes because the second instance was closed, not because a pending retry was cancelled. The test name claims coverage it does not provide.
+**Fix:** Make the backoff longer than the grace period before hiding. For example, fail three times so the backoff reaches 4000ms or more, or assert `FakeEventSource.instances.length` before and after the grace period to prove that no retry opened while hidden.
+
+### IN-09: The paused tab reports LIVE, and a resumed stream that hangs never escalates to OFFLINE
+
+**File:** `frontend/lib/stream.ts:83-106`
+**Issue:**
+- `pause()` leaves `status` at `"live"` with `stale: false`, even though no frames arrive. Anything that reads the status while the tab is hidden is told the data is live, for example a future background snapshot, `document.title`, or a notification.
+- On resume, `open(..., true)` sets `"reconnecting"` without arming the OFFLINE timer. If the new `EventSource` stays in `CONNECTING` without firing `onerror`, which is exactly what happens when the per-origin connection pool is exhausted, the header shows yellow RECONNECTING forever instead of escalating to OFFLINE after 10s.
+- Every tab switch longer than 3s also briefly flashes RECONNECTING and marks prices stale. That is acceptable, but it should be documented.
+
+**Fix:** In `pause()`, set the status to `"reconnecting"`, or to a dedicated `"paused"` status. In `onVisibilityChange`, call `noteFailure()`, or arm `offlineTimer`, right after `open(...)` on resume. `onopen` clears it.
+
+### IN-10: Alignment tests assert class strings, not layout
+
+**File:** `frontend/tests/ChatMessage.test.tsx` (alignment block), `frontend/tests/terminalLayout.test.tsx` (CSS regex contract)
+**Issue:** The UAT-2 tests check for `justify-end`, `ml-auto` and `w-fit` substrings, and the layout test regex-parses `globals.css`. jsdom does no layout, so these tests pin the implementation, not the behaviour. A refactor that keeps the same visual result breaks them, and a Tailwind purge or config issue that drops the classes passes them. They are acceptable as tripwires, but the real-browser check in 03-18 remains the only actual verification.
+**Fix:** Add a Playwright assertion comparing `boundingBox().x + width` of a user bubble against the chat log's right edge, and the same for an assistant bubble against the left edge, after collapse and expand.
+
 ---
 
-_Reviewed: 2026-11-25T20:53:57Z_
+_Reviewed: 2026-11-25T20:53:57Z (full phase); 2026-11-25T21:29:45Z (gap-closure re-review)_
 _Reviewer: Claude (gsd-code-reviewer)_
 _Depth: standard_
