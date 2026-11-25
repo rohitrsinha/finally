@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import json
+import logging
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from decimal import ROUND_DOWN, ROUND_UP, Decimal
@@ -13,6 +15,8 @@ from app.services.trade_errors import TradeError
 
 from .connection import connect
 from .schema import DEFAULT_USER_ID
+
+logger = logging.getLogger(__name__)
 
 
 @dataclass(frozen=True)
@@ -252,4 +256,73 @@ def list_snapshots(
     return [
         SnapshotRow(datetime.fromisoformat(r["recorded_at"]).timestamp(), float(r["total_value"]))
         for r in rows
+    ]
+
+
+def insert_chat_message(
+    db_path: Path | str,
+    role: str,
+    content: str,
+    actions: list[dict] | None = None,
+    *,
+    created_at: str | None = None,
+    user_id: str = DEFAULT_USER_ID,
+) -> dict:
+    """Persist a chat message; empty or missing actions are stored as NULL."""
+    if role not in ("user", "assistant"):
+        raise ValueError(f"Invalid chat role: {role!r}")
+    stamp = created_at or datetime.now(UTC).isoformat(timespec="microseconds")
+    message_id = str(uuid4())
+    acts = list(actions) if actions else []
+    with connect(db_path) as conn:
+        with conn:
+            conn.execute(
+                "INSERT INTO chat_messages (id, user_id, role, content, actions, created_at) "
+                "VALUES (?, ?, ?, ?, ?, ?)",
+                (message_id, user_id, role, content, json.dumps(acts) if acts else None, stamp),
+            )
+    return {
+        "id": message_id,
+        "role": role,
+        "content": content,
+        "actions": acts,
+        "created_at": stamp,
+    }
+
+
+def _load_actions(raw: str | None, message_id: str) -> list[dict]:
+    if raw is None:
+        return []
+    try:
+        value = json.loads(raw)
+    except (TypeError, ValueError):
+        logger.warning("Chat message %s has invalid actions JSON; ignoring", message_id)
+        return []
+    if not isinstance(value, list):
+        logger.warning("Chat message %s actions is not a list; ignoring", message_id)
+        return []
+    return value
+
+
+def list_chat_messages(
+    db_path: Path | str, limit: int = 50, *, user_id: str = DEFAULT_USER_ID
+) -> list[dict]:
+    """Return the newest ``limit`` messages, oldest first."""
+    if limit <= 0:
+        return []
+    with connect(db_path) as conn:
+        rows = conn.execute(
+            "SELECT id, role, content, actions, created_at FROM chat_messages "
+            "WHERE user_id = ? ORDER BY created_at DESC, rowid DESC LIMIT ?",
+            (user_id, limit),
+        ).fetchall()
+    return [
+        {
+            "id": r["id"],
+            "role": r["role"],
+            "content": r["content"],
+            "actions": _load_actions(r["actions"], r["id"]),
+            "created_at": r["created_at"],
+        }
+        for r in reversed(rows)
     ]
