@@ -8,7 +8,7 @@ Vertical MVP: each phase ships an end-to-end slice (backend + frontend) so a wor
 
 - [x] **Phase 1: Live Streaming Terminal** - Cleanup, SQLite, FastAPI shell with SSE, watchlist API, and a dark frontend with flashing prices, sparklines, main chart and header (completed 2026-11-24)
 - [x] **Phase 2: Trading & Portfolio** - Market-order trading, positions, snapshots, trade bar, positions table, heatmap and P&L chart (completed 2026-11-24)
-- [ ] **Phase 3: AI Chat Copilot** - LLM chat (mock first, then real gpt-oss-120b) that auto-executes trades and watchlist changes, with the docked chat panel and unit tests
+- [x] **Phase 3: AI Chat Copilot** - LLM chat (mock first, then real gpt-oss-120b) that auto-executes trades and watchlist changes, with the docked chat panel and unit tests (completed 2026-11-25)
 - [ ] **Phase 4: Packaging & E2E** - Final multi-stage Dockerfile, volume persistence, start/stop scripts (mac and Windows), Playwright E2E suite
 
 ## Phase Details
@@ -152,7 +152,7 @@ Plans:
 
 **Wave 9** *(blocked on Wave 8 completion)*
 
-- [ ] 03-18-PLAN.md — Browser geometry probe + human re-verification of UAT-1/UAT-2
+- [x] 03-18-PLAN.md — Browser geometry probe + human re-verification of UAT-1/UAT-2
 **UI hint**: yes
 **Research flag**: Spike first on structured-output (`response_format`) support for gpt-oss-120b via OpenRouter/Cerebras using the cerebras skill and about 20 live prompts. Keep a fallback JSON parse.
 
@@ -176,5 +176,5 @@ Plans:
 |-------|----------------|--------|-----------|
 | 1. Live Streaming Terminal | 9/9 | Complete    | 2026-11-24 |
 | 2. Trading & Portfolio | 10/10 | Complete    | 2026-11-25 |
-| 3. AI Chat Copilot | 17/18 | In Progress|  |
+| 3. AI Chat Copilot | 18/18 | Complete   | 2026-11-25 |
 | 4. Packaging & E2E | 0/TBD | Not started | - |
