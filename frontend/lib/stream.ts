@@ -115,6 +115,12 @@ export function ensureStream(
     visibilityBound = true;
   }
   if (es || timer || paused) return;
+  // Tabs opened in the background start hidden and fire no visibilitychange
+  // until shown, so they must not take a connection slot up front (WR-08).
+  if (typeof document !== "undefined" && document.visibilityState === "hidden") {
+    paused = true;
+    return;
+  }
   open(url, factory);
 }
 

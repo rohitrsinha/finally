@@ -182,15 +182,29 @@ describe("stream", () => {
 
     it("cancels a pending backoff retry while hidden", () => {
       ensureStream("/x", factory);
-      last().emitError(2);
+      last().emitOpen();
       setVisibility("hidden");
-      vi.advanceTimersByTime(HIDDEN_CLOSE_MS);
-      const n = FakeEventSource.instances.length;
+      vi.advanceTimersByTime(HIDDEN_CLOSE_MS - 100);
+      // Stream drops just before the grace period ends: a 1000ms retry is pending.
+      last().emitError(2);
       expect(last().closed).toBe(true);
+      vi.advanceTimersByTime(100); // pause() runs with the retry still queued
       vi.advanceTimersByTime(30_000);
-      expect(FakeEventSource.instances.length).toBe(n);
+      expect(FakeEventSource.instances.length).toBe(1);
+      expect(status()).not.toBe("offline");
       setVisibility("visible");
-      expect(FakeEventSource.instances.length).toBe(n + 1);
+      expect(FakeEventSource.instances.length).toBe(2);
+    });
+
+    it("a tab that starts hidden does not open until shown (WR-08)", () => {
+      setVisibility("hidden");
+      ensureStream("/x", factory);
+      vi.advanceTimersByTime(30_000);
+      expect(FakeEventSource.instances.length).toBe(0);
+      setVisibility("visible");
+      expect(FakeEventSource.instances.length).toBe(1);
+      last().emitOpen();
+      expect(status()).toBe("live");
     });
 
     it("ensureStream while paused does not open a second stream", () => {
