@@ -101,7 +101,7 @@ def create_app(
     app.state.llm = llm
     app.state.chat_service = chat_service
 
-    app.include_router(create_stream_router(cache))
+    app.include_router(create_stream_router(cache, data_status=source.data_status))
     app.include_router(create_health_router(source))
     app.include_router(create_watchlist_router(watchlist_service))
     app.include_router(create_portfolio_router(config.db_path, cache, trade_service))

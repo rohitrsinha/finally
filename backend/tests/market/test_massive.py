@@ -531,15 +531,27 @@ class TestMassiveRequestShape:
         assert captured["path"] == "/v2/snapshot/locale/us/markets/stocks/tickers"
         assert captured["params"]["tickers"] == "AAPL,MSFT"
 
-    async def test_not_entitled_key_logs_actionable_hint_once(self, caplog):
+    async def test_rejected_key_logs_once_and_calls_hook_once(self, caplog):
         source = MassiveDataSource(api_key="test-key", price_cache=PriceCache(), poll_interval=60.0)
         source._tickers = ["AAPL"]
         source._client = MagicMock()
+        calls: list[str] = []
+        source.on_auth_rejected = calls.append
         err = Exception('{"status":"NOT_AUTHORIZED","message":"You are not entitled to this data."}')
         with patch.object(source, "_fetch_snapshots", side_effect=err):
             with caplog.at_level("ERROR", logger="app.market.massive_client"):
                 await source._poll_once()
                 await source._poll_once()
-        hints = [r for r in caplog.records if "Remove MASSIVE_API_KEY" in r.getMessage()]
+        hints = [r for r in caplog.records if "was rejected" in r.getMessage()]
         assert len(hints) == 1
+        assert calls == ["Massive API key is not entitled to live quotes"]
 
+    async def test_transient_error_does_not_call_hook(self):
+        source = MassiveDataSource(api_key="test-key", price_cache=PriceCache(), poll_interval=60.0)
+        source._tickers = ["AAPL"]
+        source._client = MagicMock()
+        calls: list[str] = []
+        source.on_auth_rejected = calls.append
+        with patch.object(source, "_fetch_snapshots", side_effect=Exception("429 rate limited")):
+            await source._poll_once()
+        assert calls == []

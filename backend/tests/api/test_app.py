@@ -14,7 +14,11 @@ def test_health(make_app):
     with TestClient(make_app(source=StubSource())) as c:
         r = c.get("/api/health")
     assert r.status_code == 200
-    assert r.json() == {"status": "ok", "market_data": "stub"}
+    assert r.json() == {
+        "status": "ok",
+        "market_data": "stub",
+        "data": {"source": "stub", "simulated": False, "reason": None},
+    }
 
 
 def test_unknown_api_paths_json_404(client):

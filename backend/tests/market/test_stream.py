@@ -114,3 +114,26 @@ async def test_cancellation_propagates():
     with pytest.raises(asyncio.CancelledError):
         await task
     assert task.cancelled()
+
+
+@pytest.mark.asyncio
+class TestSourceEvent:
+    async def test_source_event_sent_on_connect_and_on_change(self):
+        cache = PriceCache()
+        status = {"source": "massive", "simulated": False, "reason": None}
+        gen = generate_price_events(
+            cache, FakeRequest(10), interval=0.01, heartbeat=60.0, data_status=lambda: status
+        )
+        assert (await gen.__anext__()).startswith("retry:")
+        first = await gen.__anext__()
+        assert first.startswith("event: source\n") and _data(first) == status
+        await gen.__anext__()  # prices snapshot
+        status = {"source": "simulator", "simulated": True, "reason": "rejected"}
+        changed = await gen.__anext__()
+        assert changed.startswith("event: source\n") and _data(changed)["simulated"] is True
+        await gen.aclose()
+
+    async def test_no_source_event_without_status_fn(self):
+        cache = PriceCache()
+        frames = [f async for f in generate_price_events(cache, FakeRequest(2), interval=0.01)]
+        assert not any(f.startswith("event: source") for f in frames)

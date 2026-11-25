@@ -291,6 +291,9 @@ class SimulatorDataSource(MarketDataSource):
     def get_tickers(self) -> list[str]:
         return self._sim.get_tickers() if self._sim else list(self._pending)
 
+    def data_status(self) -> dict[str, object]:
+        return {"source": "simulator", "simulated": True, "reason": None}
+
     def _apply_step(self) -> None:
         """Advance the simulation one step and write all prices as one batch."""
         if self._sim:

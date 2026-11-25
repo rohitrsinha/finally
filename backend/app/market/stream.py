@@ -5,7 +5,7 @@ from __future__ import annotations
 import asyncio
 import json
 import logging
-from collections.abc import AsyncGenerator
+from collections.abc import AsyncGenerator, Callable
 
 from fastapi import APIRouter, Request
 from fastapi.responses import StreamingResponse
@@ -19,6 +19,7 @@ def create_stream_router(
     price_cache: PriceCache,
     interval: float = 0.5,
     heartbeat: float = 15.0,
+    data_status: Callable[[], dict] | None = None,
 ) -> APIRouter:
     """Create the SSE streaming router with a reference to the price cache.
 
@@ -39,9 +40,13 @@ def create_stream_router(
             data: {"AAPL": {"ticker": "AAPL", "price": 190.50, ...}, ...}
 
         Clients listen with `source.addEventListener("prices", ...)`.
+
+        When `data_status` is given, a named `source` event carrying it (for
+        example {"source": "simulator", "simulated": true, "reason": null}) is
+        sent on connect and again whenever it changes.
         """
         return StreamingResponse(
-            generate_price_events(price_cache, request, interval, heartbeat),
+            generate_price_events(price_cache, request, interval, heartbeat, data_status),
             media_type="text/event-stream",
             headers={
                 "Cache-Control": "no-cache",
@@ -58,6 +63,7 @@ async def generate_price_events(
     request: Request,
     interval: float = 0.5,
     heartbeat: float = 15.0,
+    data_status: Callable[[], dict] | None = None,
 ) -> AsyncGenerator[str, None]:
     """Yield SSE frames until the client disconnects.
 
@@ -74,8 +80,15 @@ async def generate_price_events(
     loop = asyncio.get_running_loop()
     last_version = -1
     last_sent = loop.time()
+    last_status: str | None = None
     try:
         while not await request.is_disconnected():
+            if data_status is not None:
+                status = json.dumps(data_status(), sort_keys=True)
+                if status != last_status:
+                    last_status = status
+                    yield f"event: source\ndata: {status}\n\n"
+                    last_sent = loop.time()
             version = price_cache.version
             if version != last_version:
                 last_version = version

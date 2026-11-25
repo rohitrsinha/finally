@@ -7,6 +7,7 @@ import os
 from dataclasses import dataclass
 
 from .cache import PriceCache
+from .fallback import FallbackMarketDataSource
 from .interface import MarketDataSource
 from .massive_client import MassiveDataSource
 from .simulator import SimulatorDataSource
@@ -55,7 +56,9 @@ def create_market_data_source(
 ) -> MarketDataSource:
     """Create the appropriate market data source.
 
-    - MASSIVE_API_KEY set and non-empty -> MassiveDataSource (real market data)
+    - MASSIVE_API_KEY set and non-empty -> MassiveDataSource (real market data),
+      wrapped in FallbackMarketDataSource: if Massive rejects the key, it switches
+      to the simulator and reports the prices as simulated
     - Otherwise -> SimulatorDataSource (GBM simulation)
 
     `config` defaults to MarketDataConfig.from_env(). Returns an unstarted
@@ -68,13 +71,20 @@ def create_market_data_source(
             "Market data source: Massive API (real data, poll every %.1fs)",
             config.massive_poll_interval,
         )
-        return MassiveDataSource(
+        massive = MassiveDataSource(
             api_key=config.massive_api_key,
             price_cache=price_cache,
             poll_interval=config.massive_poll_interval,
         )
+        # A rejected key (free plan without snapshot access, unknown key) can never
+        # recover, so fall back to the simulator instead of a terminal with no prices.
+        return FallbackMarketDataSource(massive, lambda: _simulator(price_cache, config))
 
     logger.info("Market data source: GBM Simulator")
+    return _simulator(price_cache, config)
+
+
+def _simulator(price_cache: PriceCache, config: MarketDataConfig) -> SimulatorDataSource:
     return SimulatorDataSource(
         price_cache=price_cache,
         update_interval=config.simulator_interval,

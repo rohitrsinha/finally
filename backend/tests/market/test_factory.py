@@ -5,6 +5,7 @@ from unittest.mock import patch
 
 from app.market.cache import PriceCache
 from app.market.factory import MarketDataConfig, create_market_data_source
+from app.market.fallback import FallbackMarketDataSource
 from app.market.massive_client import MassiveDataSource
 from app.market.simulator import SimulatorDataSource
 
@@ -46,6 +47,8 @@ class TestFactory:
         with patch.dict(os.environ, {"MASSIVE_API_KEY": "test-key"}, clear=True):
             source = create_market_data_source(cache)
 
+        assert isinstance(source, FallbackMarketDataSource)
+        source = source._primary
         assert isinstance(source, MassiveDataSource)
 
     def test_massive_receives_api_key(self):
@@ -55,6 +58,8 @@ class TestFactory:
         with patch.dict(os.environ, {"MASSIVE_API_KEY": "test-key-123"}, clear=True):
             source = create_market_data_source(cache)
 
+        assert isinstance(source, FallbackMarketDataSource)
+        source = source._primary
         assert isinstance(source, MassiveDataSource)
         assert source._api_key == "test-key-123"
 
@@ -75,6 +80,8 @@ class TestFactory:
         with patch.dict(os.environ, {"MASSIVE_API_KEY": "test-key"}, clear=True):
             source = create_market_data_source(cache)
 
+        assert isinstance(source, FallbackMarketDataSource)
+        source = source._primary
         assert isinstance(source, MassiveDataSource)
         assert source._cache is cache
 
@@ -116,6 +123,8 @@ class TestMarketDataConfig:
         massive = create_market_data_source(
             cache, MarketDataConfig(massive_api_key="k", massive_poll_interval=3.0)
         )
+        assert isinstance(massive, FallbackMarketDataSource)
+        massive = massive._primary
         assert isinstance(massive, MassiveDataSource)
         assert massive._interval == 3.0
 

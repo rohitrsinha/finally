@@ -12,6 +12,6 @@ def create_health_router(source: MarketDataSource) -> APIRouter:
 
     @router.get("/health")
     async def health() -> dict:
-        return {"status": "ok", "market_data": source.name}
+        return {"status": "ok", "market_data": source.name, "data": source.data_status()}
 
     return router

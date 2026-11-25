@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 import logging
 import time
+from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Any
 
@@ -96,10 +97,11 @@ def parse_snapshot(snap: Any) -> ParsedQuote | None:
 
 
 
-def _is_not_entitled(exc: Exception) -> bool:
-    """True when Massive rejected the key for this endpoint (HTTP 403 NOT_AUTHORIZED)."""
+def _is_auth_rejection(exc: Exception) -> bool:
+    """True when Massive rejected the key itself: 403 NOT_AUTHORIZED (plan not
+    entitled to the endpoint) or 401 unknown key. Retrying can never succeed."""
     text = str(exc).lower()
-    return "not_authorized" in text or "not entitled" in text
+    return any(h in text for h in ("not_authorized", "not entitled", "unknown api key"))
 
 class MassiveDataSource(MarketDataSource):
     """MarketDataSource backed by the Massive (Polygon.io) REST API.
@@ -135,6 +137,9 @@ class MassiveDataSource(MarketDataSource):
         self._last_poll = 0.0  # event-loop clock time of the last request
         self._failures = 0  # consecutive failed polls
         self._missing: set[str] = set()  # tracked tickers the API returned nothing for
+        # Called once (on the loop) when the key is rejected; the fallback wrapper
+        # uses it to switch to the simulator.
+        self.on_auth_rejected: Callable[[str], None] | None = None
 
     async def start(self, tickers: list[str]) -> None:
         if self._started:
@@ -185,6 +190,9 @@ class MassiveDataSource(MarketDataSource):
 
     def get_tickers(self) -> list[str]:
         return list(self._tickers)
+
+    def data_status(self) -> dict[str, object]:
+        return {"source": "massive", "simulated": False, "reason": None}
 
     @property
     def unpriced_tickers(self) -> set[str]:
@@ -245,12 +253,13 @@ class MassiveDataSource(MarketDataSource):
                 self._current_delay(),
                 e,
             )
-            if self._failures == 1 and _is_not_entitled(e):
+            if self._failures == 1 and _is_auth_rejection(e):
                 logger.error(
-                    "Massive: this API key is not entitled to the stock snapshot endpoint "
-                    "(it needs a paid plan). Remove MASSIVE_API_KEY from .env to use the "
-                    "built-in simulator."
+                    "Massive: this API key was rejected for the stock snapshot endpoint "
+                    "(unknown key, or a plan without snapshot access)."
                 )
+                if self.on_auth_rejected is not None:
+                    self.on_auth_rejected("Massive API key is not entitled to live quotes")
             return
 
         self._failures = 0

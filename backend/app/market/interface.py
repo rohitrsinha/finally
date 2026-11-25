@@ -83,3 +83,11 @@ class MarketDataSource(ABC):
     def name(self) -> str:
         """Human-readable source name for /api/health and logs."""
         return type(self).__name__
+
+    def data_status(self) -> dict[str, object]:
+        """Which feed is producing prices, for /api/health and the UI badge.
+
+        Keys: ``source`` (short id), ``simulated`` (True when prices are not real
+        market data) and ``reason`` (why a fallback happened, else None).
+        """
+        return {"source": self.name, "simulated": False, "reason": None}
