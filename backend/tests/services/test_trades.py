@@ -191,3 +191,40 @@ async def test_sell_unheld_unpriced_is_insufficient_shares(tmp_path):
     assert e.value.code == "insufficient_shares"
     assert e.value.extra["held_quantity"] == 0.0
     assert source.added == []
+
+
+async def test_price_wait_does_not_hold_lock(tmp_path):
+    """GR-01: other trades proceed while an untracked buy waits for its first quote."""
+    path = tmp_path / "finally.db"
+    init_db(path)
+    cache = PriceCache()
+    cache.update("AAPL", 100.0)
+    lock = asyncio.Lock()
+    svc = TradeService(path, cache, SeedingSource(cache, delay=0.5), lock, price_wait=2.0)
+    slow = asyncio.create_task(svc.execute("PYPL", "buy", 1))
+    await asyncio.sleep(0.1)
+    assert not lock.locked()
+    # Completes well before the PYPL quote arrives.
+    await asyncio.wait_for(svc.execute("AAPL", "buy", 1), 0.3)
+    assert not slow.done()
+    res = await slow
+    assert res["trade"]["price"] == 25.0
+
+
+async def test_price_changed_during_wait_fills_at_latest(tmp_path):
+    """GR-01: a quote update between the wait and the fill is honoured."""
+    path = tmp_path / "finally.db"
+    init_db(path)
+    cache = PriceCache()
+    lock = asyncio.Lock()
+    svc = TradeService(path, cache, SeedingSource(cache, delay=0.05), lock, price_wait=1.0)
+    orig = svc._await_price
+
+    async def wait_then_hold(ticker):
+        price = await orig(ticker)
+        cache.update(ticker, 30.0)  # a newer tick lands before the lock is re-acquired
+        return price
+
+    svc._await_price = wait_then_hold
+    res = await svc.execute("PYPL", "buy", 1)
+    assert res["trade"]["price"] == 30.0

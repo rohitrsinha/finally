@@ -48,8 +48,8 @@ class TradeService:
         snapshots: SnapshotService | None = None,
         price_wait: float = 2.0,
     ) -> None:
-        # Seconds to wait for a first quote after starting to track a ticker. Bounded
-        # because the wait happens while holding the shared lock.
+        # Seconds to wait for a first quote after starting to track a ticker. The wait
+        # runs outside the shared lock; the price is re-read under the lock before filling.
         self.price_wait = price_wait
         self._snapshots = snapshots
         self._db_path = db_path
@@ -72,67 +72,78 @@ class TradeService:
         if s not in ("buy", "sell"):
             raise TradeError("invalid_side", "Side must be buy or sell")
         qty = parse_quantity(quantity)
+        started_tracking = False
         async with self._lock:
             price = self._cache.get_price(t)
-            started_tracking = False
-            if price is None:
-                if s == "sell":
-                    held = await asyncio.to_thread(
-                        repository.has_open_position, self._db_path, t
-                    )
-                    if not held:
-                        raise TradeError(
-                            "insufficient_shares",
-                            f"Not enough shares of {t} to sell",
-                            held_quantity=0.0,
-                        )
+            if price is not None:
+                return await self._fill_locked(t, s, qty, price, started_tracking)
+            if s == "sell":
+                held = await asyncio.to_thread(repository.has_open_position, self._db_path, t)
+                if not held:
                     raise TradeError(
-                        "no_price", f"No live price for {t} yet; try again in a few seconds"
+                        "insufficient_shares",
+                        f"Not enough shares of {t} to sell",
+                        held_quantity=0.0,
                     )
-                if t not in self._source.get_tickers():
-                    try:
-                        await self._source.add_ticker(t)
-                    except Exception:
-                        logger.exception("Could not start tracking %s", t)
-                        raise TradeError(
-                            "no_price", f"No live price for {t} yet; try again in a few seconds"
-                        ) from None
-                    started_tracking = True
-                price = await self._await_price_locked(t)
-                if price is None:
-                    # Deliberately keep the ticker tracked: Massive prices a new ticker only
-                    # on its next rate-limited poll, so untracking would make every retry
-                    # re-add and time out again. An invalid symbol stays in the batched poll
-                    # until restart (tracked set is rebuilt from the DB).
-                    raise TradeError(
-                        "no_price", f"No live price for {t} yet; try again in a few seconds"
-                    )
-            try:
-                trade = await asyncio.to_thread(
-                    repository.apply_trade,
-                    self._db_path,
-                    ticker=t,
-                    side=s,
-                    quantity=qty,
-                    price=Decimal(repr(price)),
+                raise TradeError(
+                    "no_price", f"No live price for {t} yet; try again in a few seconds"
                 )
-            except TradeError:
-                if started_tracking:
-                    await self._untrack_if_orphan_locked(t)
-                raise
-            await self._sync_tracking_locked(t, s)
-            try:
-                portfolio = await asyncio.to_thread(get_portfolio, self._db_path, self._cache)
-            except Exception:
-                logger.exception(
-                    "Post-trade portfolio read failed; trade %s is committed", trade["id"]
-                )
-                portfolio = None
-            if self._snapshots is not None:
+            if t not in self._source.get_tickers():
                 try:
-                    await self._snapshots._record_locked()
+                    await self._source.add_ticker(t)
                 except Exception:
-                    logger.exception("post-trade snapshot failed")
+                    logger.exception("Could not start tracking %s", t)
+                    raise TradeError(
+                        "no_price", f"No live price for {t} yet; try again in a few seconds"
+                    ) from None
+                started_tracking = True
+        # GR-01: wait for the first quote WITHOUT holding the shared lock, so other trades,
+        # watchlist edits and snapshots are not stalled for up to ``price_wait`` seconds.
+        await self._await_price(t)
+        async with self._lock:
+            # Re-read under the lock: the fill price must be the cache value at the moment
+            # the trade is applied (D-16), and the ticker may have been untracked meanwhile.
+            price = self._cache.get_price(t)
+            if price is None:
+                # Deliberately keep the ticker tracked: Massive prices a new ticker only
+                # on its next rate-limited poll, so untracking would make every retry
+                # re-add and time out again. An invalid symbol stays in the batched poll
+                # until restart (tracked set is rebuilt from the DB).
+                raise TradeError(
+                    "no_price", f"No live price for {t} yet; try again in a few seconds"
+                )
+            return await self._fill_locked(t, s, qty, price, started_tracking)
+
+    async def _fill_locked(
+        self, t: str, s: str, qty: Decimal, price: float, started_tracking: bool
+    ) -> dict:
+        """Apply the trade at ``price`` and do best-effort post-commit work (lock held)."""
+        try:
+            trade = await asyncio.to_thread(
+                repository.apply_trade,
+                self._db_path,
+                ticker=t,
+                side=s,
+                quantity=qty,
+                price=Decimal(repr(price)),
+            )
+        except TradeError:
+            if started_tracking:
+                await self._untrack_if_orphan_locked(t)
+            raise
+        await self._sync_tracking_locked(t, s)
+        try:
+            portfolio = await asyncio.to_thread(get_portfolio, self._db_path, self._cache)
+        except Exception:
+            logger.exception(
+                "Post-trade portfolio read failed; trade %s is committed", trade["id"]
+            )
+            portfolio = None
+        if self._snapshots is not None:
+            try:
+                await self._snapshots._record_locked()
+            except Exception:
+                logger.exception("post-trade snapshot failed")
         return {"trade": trade, "portfolio": portfolio}
 
     async def _sync_tracking_locked(self, ticker: str, side: str) -> None:
@@ -145,8 +156,11 @@ class TradeService:
         except Exception:
             logger.exception("Tracked-set sync failed for %s", ticker)
 
-    async def _await_price_locked(self, ticker: str) -> float | None:
-        """Poll the cache until a price appears or ``price_wait`` seconds elapse."""
+    async def _await_price(self, ticker: str) -> float | None:
+        """Poll the cache until a price appears or ``price_wait`` seconds elapse.
+
+        Must be called WITHOUT the shared lock held (GR-01).
+        """
         loop = asyncio.get_running_loop()
         deadline = loop.time() + self.price_wait
         while True:
