@@ -21,6 +21,7 @@ from app.llm import (
     format_context,
     parse_reply,
 )
+from app.llm.prompt import build_narration_messages
 from app.market import PriceCache
 from app.services.action_plan import is_affirmative
 from app.services.chat_actions import ActionExecutor
@@ -44,6 +45,7 @@ TURN_BUDGET = 40.0  # seconds from entering handle; the client aborts at 45s
 ACTION_RESERVE = 10.0  # kept free for actions + persistence after the LLM call
 PERSIST_RESERVE = 1.0  # kept free at the end for the assistant insert
 LLM_CLIENT_TIMEOUT = 25.0
+NARRATION_TIMEOUT = 10.0  # cap for the optional outcome-narration call (D-11)
 
 PLAN_COPY = (
     "These steps depend on each other, so nothing has run yet. Reply **yes** to run them "
@@ -240,8 +242,39 @@ class ChatService:
         content = parsed.message
         note = outcome_note(results)
         if note is not None:
-            content = f"{content}\n\n{note}"
+            narrated = await self._narrate(text, parsed.message, results)
+            content = narrated if narrated is not None else f"{content}\n\n{note}"
         return await self._persist_reply(user_row, content, results, None)
+
+    async def _narrate(self, user_text: str, draft: str, results: list[dict]) -> str | None:
+        """Rewrite the reply from real outcomes (D-11); None means use the outcome note.
+
+        Only the narration ``message`` is used: any trades/watchlist_changes are discarded.
+        """
+        if not self._llm.supports_narration:
+            return None
+        if not any(r.get("status") in ("failed", "skipped") for r in results):
+            return None
+        remaining = self.deadline_remaining()
+        if remaining < NARRATION_TIMEOUT + PERSIST_RESERVE:
+            return None
+        cap = min(NARRATION_TIMEOUT, remaining - PERSIST_RESERVE)
+        try:
+            raw = await asyncio.wait_for(
+                self._llm.complete(
+                    build_narration_messages(user_text, draft, results), timeout=cap
+                ),
+                cap + 0.5,
+            )
+        except (LLMUnavailable, TimeoutError, asyncio.TimeoutError):
+            return None
+        except Exception as exc:
+            logger.warning("Narration call failed: %s", type(exc).__name__)
+            return None
+        parsed = parse_reply(raw)
+        if parsed is None or not parsed.message.strip():
+            return None
+        return parsed.message
 
     async def _failure(self, user_row: dict, code: str) -> dict:
         return await self._persist_reply(user_row, ERROR_COPY[code], [], code)

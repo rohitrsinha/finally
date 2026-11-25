@@ -4,8 +4,10 @@ from __future__ import annotations
 
 from app.llm.prompt import (
     ERROR_COPY,
+    NARRATION_PROMPT,
     SYSTEM_PROMPT,
     build_messages,
+    build_narration_messages,
     format_context,
     summarize_actions,
 )
@@ -148,3 +150,24 @@ def test_error_copy_exact() -> None:
         "FinAlly couldn't get an answer from the AI service. Try again in a moment."
     )
     assert set(ERROR_COPY) == {"not_configured", "llm_error", "malformed_output"}
+
+
+def test_build_narration_messages():
+    actions = [
+        {"kind": "trade", "status": "failed", "side": "buy", "quantity": 500,
+         "ticker": "TSLA", "code": "insufficient_cash"},
+        {"kind": "trade", "status": "ok", "side": "buy", "quantity": 1,
+         "ticker": "AAPL", "price": 100.0},
+    ]
+    msgs = build_narration_messages("Buy 500 TSLA and 1 AAPL", "Placing orders...", actions)
+    assert [m["role"] for m in msgs] == ["system", "user"]
+    assert NARRATION_PROMPT in msgs[0]["content"]
+    assert "ALREADY" in NARRATION_PROMPT and "FinAlly" in NARRATION_PROMPT
+    body = msgs[1]["content"]
+    assert "Buy 500 TSLA and 1 AAPL" in body and "Placing orders..." in body
+    assert "FAILED: buy 500 TSLA" in body
+
+
+def test_build_narration_messages_truncates():
+    msgs = build_narration_messages("u" * 5000, "d" * 5000, [])
+    assert msgs[1]["content"].count("u") < 2100 and msgs[1]["content"].count("d") < 2100
