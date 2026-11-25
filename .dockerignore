@@ -10,3 +10,9 @@ db
 **/.venv
 **/.pytest_cache
 **/.ruff_cache
+.github
+.claude
+planning
+scripts
+backend/tests
+**/*.log
