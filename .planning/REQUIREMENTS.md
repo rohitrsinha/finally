@@ -46,13 +46,13 @@
 ### AI Chat (Backend)
 
 - [ ] **CHAT-01**: User can send a chat message (`POST /api/chat`) and receive a complete JSON response with the assistant message and the actions executed
-- [ ] **CHAT-02**: The LLM call uses LiteLLM → OpenRouter `openrouter/openai/gpt-oss-120b` on Cerebras with structured output `{message, trades, watchlist_changes}`, with portfolio context (cash, positions + P&L, watchlist + live prices, total value) and recent history in the prompt
+- [ ] **CHAT-02**: The LLM call uses LiteLLM → OpenAI `openai/gpt-4.1-mini` with structured output `{message, trades, watchlist_changes}`, with portfolio context (cash, positions + P&L, watchlist + live prices, total value) and recent history in the prompt
 - [ ] **CHAT-03**: Trades requested by the AI auto-execute through the same validation path as manual trades; each action's success or failure (with reason) is reported back individually
 - [ ] **CHAT-04**: Watchlist changes requested by the AI auto-execute and are reported back individually
 - [ ] **CHAT-05**: Malformed or invalid LLM output (bad JSON, null/invalid tickers, unknown sides) degrades gracefully to a user-visible message, never a 500
 - [ ] **CHAT-06**: User and assistant messages (with executed actions) are stored in `chat_messages`
 - [ ] **CHAT-07**: User can retrieve recent chat history (`GET /api/chat/history`) so the chat panel restores on page load
-- [ ] **CHAT-08**: With `LLM_MOCK=true`, chat returns deterministic mock responses (including a trade, a watchlist change, and a failure path) without calling OpenRouter
+- [ ] **CHAT-08**: With `LLM_MOCK=true`, chat returns deterministic mock responses (including a trade, a watchlist change, and a failure path) without calling OpenAI
 
 ### Frontend — Terminal Core
 
@@ -82,7 +82,7 @@
 - [ ] **OPS-02**: `docker run -v finally-data:/app/db -p 8000:8000 --env-file .env finally` starts the app with persistent data; optional `docker-compose.yml` wraps it
 - [ ] **OPS-03**: `scripts/start_mac.sh` / `stop_mac.sh` build-if-needed, run/stop the container idempotently, print the URL, and keep the volume on stop
 - [ ] **OPS-04**: `scripts/start_windows.ps1` / `stop_windows.ps1` provide the same behavior on Windows PowerShell
-- [ ] **OPS-05**: `.env.example` documents `OPENROUTER_API_KEY`, `MASSIVE_API_KEY`, `LLM_MOCK`; the app uses the simulator when `MASSIVE_API_KEY` is empty
+- [ ] **OPS-05**: `.env.example` documents `OPENAI_API_KEY`, `MASSIVE_API_KEY`, `LLM_MOCK`; the app uses the simulator when `MASSIVE_API_KEY` is empty
 
 ### Testing
 
@@ -118,7 +118,7 @@ Deferred. Tracked but not in the current roadmap.
 | Authentication / multi-user | Single-user by design; `user_id="default"` keeps the door open |
 | Limit/stop orders, order book, partial fills, fees | Market orders only — keeps portfolio math simple (PLAN.md) |
 | Trade confirmation dialogs | Deliberate: fake money, fluid agentic demo |
-| Token-by-token chat streaming | Cerebras is fast enough; loading indicator suffices |
+| Token-by-token chat streaming | gpt-4.1-mini is fast enough; loading indicator suffices |
 | WebSockets | SSE is sufficient for one-way push |
 | Candlesticks, indicators, timeframes, historical price backfill | No backend price history; chart is since page load |
 | News, alerts, layout editor | Not in PLAN.md; distracts from core value |
@@ -134,6 +134,7 @@ Deferred. Tracked but not in the current roadmap.
 | Tracked tickers = watchlist ∪ held positions | Keeps held-but-unwatched tickers priced |
 | `PriceCache` batched version bump | Consistent SSE frames across correlated tickers |
 | Chat suggestion chips | Low-cost demo enhancement |
+| LLM provider OpenAI `gpt-4.1-mini` with `OPENAI_API_KEY` (PLAN.md says OpenRouter/Cerebras gpt-oss-120b) | User decision 2026-11-25; OpenRouter removed, no fallback |
 
 ## Traceability
 

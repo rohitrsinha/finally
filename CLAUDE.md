@@ -17,10 +17,10 @@ FinAlly (Finance Ally) is a visually stunning, single-container AI trading works
 
 ### Constraints
 
-- **Tech stack**: FastAPI + uv (Python 3.12), Next.js TypeScript static export (`output: 'export'`), Tailwind, SQLite, SSE, LiteLLM → OpenRouter (Cerebras) — locked by PLAN.md
+- **Tech stack**: FastAPI + uv (Python 3.12), Next.js TypeScript static export (`output: 'export'`), Tailwind, SQLite, SSE, LiteLLM → OpenAI (`gpt-4.1-mini`) — locked by PLAN.md (provider switched from OpenRouter/Cerebras 2026-11-25, see REQUIREMENTS.md deviations)
 - **Deployment**: Single Docker container, single port 8000, same-origin `/api/*` (no CORS) — students run one command
 - **Persistence**: SQLite file at `db/finally.db`, volume-mounted (`finally-data:/app/db`)
-- **LLM**: model `openrouter/openai/gpt-oss-120b` with Cerebras provider, structured outputs, via the cerebras-inference skill
+- **LLM**: model `openai/gpt-4.1-mini` via LiteLLM with OPENAI_API_KEY, structured outputs, via the cerebras-inference skill (now OpenAI-based)
 - **Visual design**: dark theme (`#0d1117`/`#1a1a2e`, no pure black), accent yellow `#ecad0a`, blue primary `#209dd7`, purple secondary `#753991` for submit buttons; desktop-first, functional on tablet
 - **Charts**: canvas-based library preferred (Lightweight Charts or Recharts) for performance
 - **Performance**: UI must stay smooth under ~500ms SSE ticks for all watched tickers (core value)
@@ -53,10 +53,10 @@ FinAlly (Finance Ally) is a visually stunning, single-container AI trading works
 - `massive` >=1.0 (locked 2.2.0) - Massive (Polygon.io) REST client (`RESTClient`), used in `backend/app/market/massive_client.py`
 - `numpy` >=2.0 (locked 2.4.2) - GBM simulation math in `backend/app/market/simulator.py`
 - `rich` >=13 (locked 14.3.2) - terminal UI for `backend/market_data_demo.py`
-- Planned, not yet in `pyproject.toml`: `litellm` (LLM via OpenRouter), SQLite access (stdlib `sqlite3` or similar)
+- Planned, not yet in `pyproject.toml`: `litellm` (LLM via OpenAI), SQLite access (stdlib `sqlite3` or similar)
 ## Configuration
 - `.env` at project root (gitignored; not read). `.env.example` committed and documents the variables.
-- Variables: `OPENROUTER_API_KEY`, `MASSIVE_API_KEY`, `LLM_MOCK`, plus optional tuning `MASSIVE_POLL_INTERVAL`, `SIMULATOR_INTERVAL`, `SIMULATOR_EVENT_PROBABILITY`, `SIMULATOR_SEED`
+- Variables: `OPENAI_API_KEY`, `MASSIVE_API_KEY`, `LLM_MOCK`, plus optional tuning `MASSIVE_POLL_INTERVAL`, `SIMULATOR_INTERVAL`, `SIMULATOR_EVENT_PROBABILITY`, `SIMULATOR_SEED`
 - Market data env parsing: `MarketDataConfig.from_env()` in `backend/app/market/factory.py` (poll interval floor 2s, simulator interval floor 0.05s, event probability clamped 0-1, invalid values fall back to defaults with a warning)
 - `backend/pyproject.toml` (deps, pytest, ruff, coverage)
 - `backend/uv.lock`
@@ -127,7 +127,7 @@ FinAlly (Finance Ally) is a visually stunning, single-container AI trading works
 - SQLite layer (`backend/app/db/` exists but is empty)
 - REST routes (`backend/app/api/`, empty): portfolio, trade, watchlist, chat, health
 - Services (`backend/app/services/`, empty): trade execution, portfolio valuation, snapshots
-- LLM integration (`backend/app/llm/`, empty): LiteLLM -> OpenRouter, structured output, `LLM_MOCK`
+- LLM integration (`backend/app/llm/`, empty): LiteLLM -> OpenAI, structured output, `LLM_MOCK`
 - Frontend (`frontend/`, empty): Next.js static export
 - Dockerfile, `scripts/`, `docker-compose.yml`, Playwright E2E tests (`test/` has only a Playwright install, no specs)
 ## System Overview (target, per PLAN.md; market layer is built)
@@ -203,7 +203,7 @@ FinAlly (Finance Ally) is a visually stunning, single-container AI trading works
 
 | Skill | Description | Path |
 |-------|-------------|------|
-| cerebras-inference | Use this to write code to call an LLM using LiteLLM and OpenRouter with the Cerebras inference provider | `.claude/skills/cerebras/SKILL.md` |
+| cerebras-inference | Use this to write code to call an LLM (OpenAI gpt-4.1-mini) using LiteLLM with OPENAI_API_KEY and structured outputs | `.claude/skills/cerebras/SKILL.md` |
 <!-- GSD:skills-end -->
 
 <!-- GSD:workflow-start source:GSD defaults -->

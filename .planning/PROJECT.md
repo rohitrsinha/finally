@@ -29,7 +29,7 @@ FinAlly (Finance Ally) is a visually stunning, single-container AI trading works
 
 ### Active
 
-- [ ] LLM chat: LiteLLM → OpenRouter `openrouter/openai/gpt-oss-120b` via Cerebras (cerebras-inference skill), structured output `{message, trades, watchlist_changes}`, auto-execution with validation errors reported back, history in `chat_messages`
+- [ ] LLM chat: LiteLLM → OpenAI `openai/gpt-4.1-mini` (cerebras-inference skill, now OpenAI-based), structured output `{message, trades, watchlist_changes}`, auto-execution with validation errors reported back, history in `chat_messages`
 - [ ] `LLM_MOCK=true` deterministic mock responses for tests
 - [ ] Next.js TypeScript static-export frontend with Tailwind dark theme: watchlist with price flashes + sparklines + daily change %, main chart for selected ticker, portfolio heatmap (treemap), P&L chart, positions table, trade bar, collapsible AI chat panel with inline action confirmations, header with live total value / cash / connection status dot
 - [ ] Multi-stage Dockerfile (Node 20 → Python 3.12 + uv), named volume for SQLite, optional docker-compose.yml
@@ -42,7 +42,7 @@ FinAlly (Finance Ally) is a visually stunning, single-container AI trading works
 - Authentication / multi-user — single-user by design; `user_id="default"` keeps the door open
 - Limit orders, order book, partial fills, fees — market orders only keeps portfolio math simple
 - WebSockets — SSE is sufficient for one-way push
-- Token-by-token chat streaming — Cerebras is fast enough; a loading indicator suffices
+- Token-by-token chat streaming — gpt-4.1-mini is fast enough; a loading indicator suffices
 - Trade confirmation dialogs — deliberate: fake money, fluid agentic demo
 - Cloud deployment (App Runner/Render, Terraform) — stretch goal, not part of this milestone (would need a shared-token guard)
 - Postgres / separate DB server — SQLite is self-contained and zero-config
@@ -54,15 +54,15 @@ FinAlly (Finance Ally) is a visually stunning, single-container AI trading works
 - **Spec contract:** `planning/PLAN.md` is the locked contract. Market data details: `planning/MARKET_DATA_SUMMARY.md`, `planning/MARKET_DATA_DESIGN.md` (includes guidance on how watchlist/trade/portfolio routes should use the market layer).
 - **Market layer contracts to honor:** read prices only from `PriceCache` (never the source); always call `normalize_ticker()` on user/LLM tickers; use router factories, not module-level routers; one `PriceCache` instance created by the app; client must use `EventSource.addEventListener("prices", ...)` (named events, not `onmessage`).
 - **Backend conventions:** uv project, Python 3.12, ruff (`E,F,I,N,W`, line length 100), pytest + pytest-asyncio auto mode, tests in `backend/tests/` mirroring `app/`.
-- **Demo context:** The live demo uses a real `OPENROUTER_API_KEY` in `.env`; `LLM_MOCK` is for tests/CI only. Success = course demo ready: one Docker command, impressive streaming terminal, trades, and AI executing trades via chat.
+- **Demo context:** The live demo uses a real `OPENAI_API_KEY` in `.env`; `LLM_MOCK` is for tests/CI only. Success = course demo ready: one Docker command, impressive streaming terminal, trades, and AI executing trades via chat.
 - **Agents coordinate via files** in `planning/` and `.planning/`.
 
 ## Constraints
 
-- **Tech stack**: FastAPI + uv (Python 3.12), Next.js TypeScript static export (`output: 'export'`), Tailwind, SQLite, SSE, LiteLLM → OpenRouter (Cerebras) — locked by PLAN.md
+- **Tech stack**: FastAPI + uv (Python 3.12), Next.js TypeScript static export (`output: 'export'`), Tailwind, SQLite, SSE, LiteLLM → OpenAI (`gpt-4.1-mini`) — locked by PLAN.md
 - **Deployment**: Single Docker container, single port 8000, same-origin `/api/*` (no CORS) — students run one command
 - **Persistence**: SQLite file at `db/finally.db`, volume-mounted (`finally-data:/app/db`)
-- **LLM**: model `openrouter/openai/gpt-oss-120b` with Cerebras provider, structured outputs, via the cerebras-inference skill
+- **LLM**: model `openai/gpt-4.1-mini` via LiteLLM with OPENAI_API_KEY, structured outputs, via the cerebras-inference skill
 - **Visual design**: dark theme (`#0d1117`/`#1a1a2e`, no pure black), accent yellow `#ecad0a`, blue primary `#209dd7`, purple secondary `#753991` for submit buttons; desktop-first, functional on tablet
 - **Charts**: canvas-based library preferred (Lightweight Charts or Recharts) for performance
 - **Performance**: UI must stay smooth under ~500ms SSE ticks for all watched tickers (core value)
@@ -76,7 +76,8 @@ FinAlly (Finance Ally) is a visually stunning, single-container AI trading works
 | PLAN.md is the locked contract; agents fill details within it | Avoid scope drift; spec is already detailed | — Pending |
 | "Done" = course demo ready (not production hardening or cloud) | Demo is the goal; cloud deploy is a stretch goal | — Pending |
 | Core value = smooth live price streaming / terminal feel | User priority when trade-offs arise | — Pending |
-| Real OpenRouter key for demo; LLM_MOCK only for tests | Real AI behaviour is the demo; mock keeps tests deterministic | — Pending |
+| Real OpenAI key for demo; LLM_MOCK only for tests | Real AI behaviour is the demo; mock keeps tests deterministic | — Pending |
+| Switch LLM to OpenAI gpt-4.1-mini (2026-11-25) | User decision; removes OpenRouter dependency | — Adopted |
 | Reuse existing market data layer as-is | Complete, 155 tests, 99% coverage | ✓ Good |
 
 ## Evolution
