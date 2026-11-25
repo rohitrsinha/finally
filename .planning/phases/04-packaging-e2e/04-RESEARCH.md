@@ -319,10 +319,15 @@ export function startProxy(listen: number, host: string, port: number) {
 | A5 | PYPL addable in simulator (unknown ticker handling) | Spec 02 | Use a seed-list ticker instead |
 | A6 | Windows scripts not executable on this Mac | Pitfall 7 | Needs manual verify or `pwsh` |
 
-## Open Questions
+## Open Questions (RESOLVED)
 1. **Does Playwright setOffline cut an open SSE stream?** Spike first (10 min); else use TCP proxy.
+   RESOLVED (by design): 04-04 Task 2 runs the setOffline spike first and falls back to the TCP proxy approach if the open stream is not severed; either path is planned and verified there.
 2. **Does PYPL/arbitrary ticker add work in simulator mode?** Check `watchlist` service + `seed_prices.py` at plan time; spec 02 depends on it.
+   RESOLVED (verified in code): the simulator accepts arbitrary normalized tickers (`GBMSimulator._add_ticker_internal` gives unseeded tickers a random 50-300 start price and `DEFAULT_PARAMS`); 04-03 relies on this for the add/remove-PYPL spec.
 3. **Does the P&L chart have a baseline snapshot on fresh start?** If `snapshots` empty the panel shows `pnl-empty` (so spec 01 must not assert `pnl-chart`; spec 04 buys first).
+   RESOLVED: 04-03/04-04 assert `pnl-chart` only after a buy has recorded a snapshot; the fresh-start spec does not assert it.
+4. **How is PowerShell (OPS-04) validated without Windows?** (from Environment Availability: pwsh not checked)
+   RESOLVED: 04-02 Task 2 parse-checks and branch-tests the scripts in a pwsh 7 container; 04-05 Task 2 has an optional real-Windows step, and if it is skipped OPS-04 is recorded as "unverified on real Windows" rather than complete.
 
 ## Environment Availability
 
