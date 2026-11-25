@@ -143,7 +143,7 @@ Plans:
 
 **Wave 7** *(blocked on Wave 6 completion)*
 
-- [ ] 03-15-PLAN.md — Live structured-output spike with a real key, defaults from the result, real chat round trip (success criterion 5)
+- [x] 03-15-PLAN.md — Live structured-output spike with a real key, defaults from the result, real chat round trip (success criterion 5)
 **UI hint**: yes
 **Research flag**: Spike first on structured-output (`response_format`) support for gpt-oss-120b via OpenRouter/Cerebras using the cerebras skill and about 20 live prompts. Keep a fallback JSON parse.
 
@@ -167,5 +167,5 @@ Plans:
 |-------|----------------|--------|-----------|
 | 1. Live Streaming Terminal | 9/9 | Complete    | 2026-11-24 |
 | 2. Trading & Portfolio | 10/10 | Complete    | 2026-11-25 |
-| 3. AI Chat Copilot | 14/15 | In Progress|  |
+| 3. AI Chat Copilot | 15/15 | In Progress|  |
 | 4. Packaging & E2E | 0/TBD | Not started | - |

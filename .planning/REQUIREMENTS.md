@@ -46,7 +46,7 @@
 ### AI Chat (Backend)
 
 - [ ] **CHAT-01**: User can send a chat message (`POST /api/chat`) and receive a complete JSON response with the assistant message and the actions executed
-- [ ] **CHAT-02**: The LLM call uses LiteLLM → OpenAI `openai/gpt-4.1-mini` with structured output `{message, trades, watchlist_changes}`, with portfolio context (cash, positions + P&L, watchlist + live prices, total value) and recent history in the prompt
+- [x] **CHAT-02**: The LLM call uses LiteLLM → OpenAI `openai/gpt-4.1-mini` with structured output `{message, trades, watchlist_changes}`, with portfolio context (cash, positions + P&L, watchlist + live prices, total value) and recent history in the prompt
 - [ ] **CHAT-03**: Trades requested by the AI auto-execute through the same validation path as manual trades; each action's success or failure (with reason) is reported back individually
 - [ ] **CHAT-04**: Watchlist changes requested by the AI auto-execute and are reported back individually
 - [ ] **CHAT-05**: Malformed or invalid LLM output (bad JSON, null/invalid tickers, unknown sides) degrades gracefully to a user-visible message, never a 500
@@ -176,7 +176,7 @@ Which phases cover which requirements. Updated during roadmap creation.
 | VIS-01 | Phase 2 | Complete |
 | VIS-02 | Phase 2 | Complete |
 | CHAT-01 | Phase 3 | Pending |
-| CHAT-02 | Phase 3 | Pending |
+| CHAT-02 | Phase 3 | Complete |
 | CHAT-03 | Phase 3 | Pending |
 | CHAT-04 | Phase 3 | Pending |
 | CHAT-05 | Phase 3 | Pending |
