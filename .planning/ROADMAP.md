@@ -111,10 +111,10 @@ Plans:
 Plans:
 **Wave 1**
 
-- [ ] 03-02-PLAN.md — LLM contract layer: strict ChatReply schema, tolerant parser, system prompt/context/history builder (CHAT-02, CHAT-05)
-- [ ] 03-03-PLAN.md — Pure outcome-based dependency analysis: ordering, cap, D-12 skips, D-21 detection, affirmative check (TDD)
-- [ ] 03-04-PLAN.md — Frontend refactors: multi-fill highlight (noteFills) and extracted loadWatchlist (AIUI-03)
-- [ ] 03-05-PLAN.md — Sanitized allowed-subset markdown renderer (D-07, TDD)
+- [x] 03-02-PLAN.md — LLM contract layer: strict ChatReply schema, tolerant parser, system prompt/context/history builder (CHAT-02, CHAT-05)
+- [x] 03-03-PLAN.md — Pure outcome-based dependency analysis: ordering, cap, D-12 skips, D-21 detection, affirmative check (TDD)
+- [x] 03-04-PLAN.md — Frontend refactors: multi-fill highlight (noteFills) and extracted loadWatchlist (AIUI-03)
+- [x] 03-05-PLAN.md — Sanitized allowed-subset markdown renderer (D-07, TDD)
 
 **Wave 2** *(blocked on Wave 1 completion)*
 
@@ -167,5 +167,5 @@ Plans:
 |-------|----------------|--------|-----------|
 | 1. Live Streaming Terminal | 9/9 | Complete    | 2026-11-24 |
 | 2. Trading & Portfolio | 10/10 | Complete    | 2026-11-25 |
-| 3. AI Chat Copilot | 0/15 | Planned | - |
+| 3. AI Chat Copilot | 4/15 | In Progress|  |
 | 4. Packaging & E2E | 0/TBD | Not started | - |
