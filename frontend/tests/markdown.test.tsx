@@ -35,6 +35,24 @@ describe("renderMarkdown allowed subset", () => {
     expect(all(c, "ol > li")).toHaveLength(2);
   });
 
+  it("keeps blank-line-separated numbered steps in one list (WR-06)", () => {
+    const c = md("Plan:\n\n1. Buy 5 NVDA\n\n2. Sell 2 META\n\n\n3. Add PYPL\n\nDone.");
+    expect(all(c, "ol")).toHaveLength(1);
+    expect(all(c, "ol > li").map((e) => e.textContent)).toEqual([
+      "Buy 5 NVDA", "Sell 2 META", "Add PYPL",
+    ]);
+    expect(all(c, "ol")[0].hasAttribute("start")).toBe(false);
+    expect(all(c, "p").map((e) => e.textContent)).toEqual(["Plan:", "Done."]);
+  });
+
+  it("keeps the model's starting number when a list is split by prose (WR-06)", () => {
+    const c = md("1. a\n\nNote\n\n2. b");
+    const ols = all(c, "ol");
+    expect(ols).toHaveLength(2);
+    expect(ols[1].getAttribute("start")).toBe("2");
+    expect(all(c, "ol")[1].textContent).toBe("b");
+  });
+
   it("renders single newlines as br and blank lines as paragraphs", () => {
     const c1 = md("line1\nline2");
     expect(all(c1, "p")).toHaveLength(1);

@@ -114,14 +114,19 @@ function paragraph(lines: string[], key: number): ReactNode {
 }
 
 const UL_RE = /^\s{0,3}[-*]\s+(.*)$/;
-const OL_RE = /^\s{0,3}\d+\.\s+(.*)$/;
+const OL_RE = /^\s{0,3}(\d+)\.\s+(.*)$/;
+
+/** True when ``line`` is a list item of the given kind (ordered or bullet). */
+function isListItem(line: string, ordered: boolean): boolean {
+  return ordered ? !UL_RE.test(line) && OL_RE.test(line) : UL_RE.test(line);
+}
 
 /** Render the allowed markdown subset to React nodes (one keyed node per block). */
 export function renderMarkdown(text: string): ReactNode[] {
   const lines = text.replace(/\r\n?/g, "\n").split("\n");
   const blocks: ReactNode[] = [];
   let para: string[] = [];
-  let list: { ordered: boolean; items: string[] } | null = null;
+  let list: { ordered: boolean; start: number; items: string[] } | null = null;
 
   const flushPara = () => {
     if (para.length) blocks.push(paragraph(para, blocks.length));
@@ -138,6 +143,8 @@ export function renderMarkdown(text: string): ReactNode[] {
         {
           key: blocks.length,
           className: `m-0 pl-4 ${list.ordered ? "list-decimal" : "list-disc"}`,
+          // WR-06: keep the model's numbering ("3. ...") instead of restarting at 1.
+          ...(list.ordered && list.start !== 1 ? { start: list.start } : {}),
         },
         ...items,
       ),
@@ -169,19 +176,22 @@ export function renderMarkdown(text: string): ReactNode[] {
 
     if (line.trim() === "") {
       flushPara();
-      flushList();
+      // WR-06: LLMs often separate numbered steps with blank lines; keep the list open
+      // when the next non-blank line continues it.
+      let next = n + 1;
+      while (next < lines.length && lines[next].trim() === "") next++;
+      if (!(list && next < lines.length && isListItem(lines[next], list.ordered))) flushList();
       continue;
     }
 
     const ul = UL_RE.exec(line);
     const ol = ul ? null : OL_RE.exec(line);
-    const m = ul ?? ol;
-    if (m) {
+    if (ul || ol) {
       flushPara();
       const ordered = !ul;
       if (list && list.ordered !== ordered) flushList();
-      if (!list) list = { ordered, items: [] };
-      list.items.push(m[1]);
+      if (!list) list = { ordered, start: ol ? Number(ol[1]) : 1, items: [] };
+      list.items.push(ul ? ul[1] : (ol as RegExpExecArray)[2]);
       continue;
     }
 
