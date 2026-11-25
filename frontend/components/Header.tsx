@@ -2,6 +2,7 @@
 
 import { memo, useEffect } from "react";
 import { ConnectionIndicator } from "@/components/ConnectionIndicator";
+import { DataSourceBadge } from "@/components/DataSourceBadge";
 import { Shimmer } from "@/components/Shimmer";
 import { EM_DASH, fmtUsd } from "@/lib/format";
 import { liveTotalValue, loadPortfolio, usePortfolioStore } from "@/lib/portfolio";
@@ -62,6 +63,7 @@ export function Header() {
       <div className="flex items-center gap-6">
         <HeaderValues />
         <div className="h-6 w-px bg-line" aria-hidden="true" />
+        <DataSourceBadge />
         <ConnectionIndicator />
       </div>
     </header>

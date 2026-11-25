@@ -63,3 +63,42 @@ describe("Header values", () => {
     expect(node.textContent).toBe("$10,000.00");
   });
 });
+
+describe("Data source badge", () => {
+  beforeEach(() => {
+    mocked.mockReturnValue(new Promise(() => {}));
+  });
+
+  it("is hidden until the source is known and for real data", () => {
+    render(<Header />);
+    expect(screen.queryByTestId("data-source-badge")).toBeNull();
+    act(() =>
+      useTerminalStore.getState().setDataSource({ source: "massive", simulated: false, reason: null }),
+    );
+    expect(screen.queryByTestId("data-source-badge")).toBeNull();
+  });
+
+  it("labels simulator prices", () => {
+    render(<Header />);
+    act(() =>
+      useTerminalStore.getState().setDataSource({ source: "simulator", simulated: true, reason: null }),
+    );
+    const b = screen.getByTestId("data-source-badge");
+    expect(b.textContent).toMatch(/simulated data/i);
+    expect(b.getAttribute("data-fallback")).toBe("false");
+  });
+
+  it("explains a fallback from a rejected Massive key", () => {
+    render(<Header />);
+    act(() =>
+      useTerminalStore.getState().setDataSource({
+        source: "simulator",
+        simulated: true,
+        reason: "Massive API key is not entitled to live quotes",
+      }),
+    );
+    const b = screen.getByTestId("data-source-badge");
+    expect(b.getAttribute("data-fallback")).toBe("true");
+    expect(b.getAttribute("title")).toMatch(/not entitled to live quotes.*simulated prices/);
+  });
+});

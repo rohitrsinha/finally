@@ -35,8 +35,16 @@ export interface FlashState {
   seq: number;
 }
 
+/** Which feed produces prices (backend `source` SSE event). */
+export interface DataSource {
+  source: string;
+  simulated: boolean;
+  reason: string | null;
+}
+
 export interface TerminalState {
   status: Status;
+  dataSource: DataSource | null;
   baselineNext: boolean;
   stale: boolean;
   prices: Record<string, number>;
@@ -49,6 +57,7 @@ export interface TerminalState {
   selected: string | null;
   held: string[];
   setStatus: (status: Status) => void;
+  setDataSource: (dataSource: DataSource) => void;
   markOpen: () => void;
   ingest: (frame: Frame) => void;
   setWatchlist: (items: WatchlistItem[]) => void;
@@ -186,6 +195,7 @@ export function applyFrame(
 
 const initialData = () => ({
   status: "connecting" as Status,
+  dataSource: null as DataSource | null,
   baselineNext: false,
   stale: true,
   prices: {} as Record<string, number>,
@@ -203,6 +213,7 @@ export const useTerminalStore = create<TerminalState>((set, get) => ({
   ...initialData(),
   setStatus: (status) =>
     set(status === "live" ? { status } : { status, stale: true }),
+  setDataSource: (dataSource) => set({ dataSource }),
   markOpen: () => set({ status: "live", baselineNext: true }),
   ingest: (frame) => set(applyFrame(get(), frame)),
   setWatchlist: (items) => {

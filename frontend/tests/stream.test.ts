@@ -217,4 +217,17 @@ describe("stream", () => {
       expect(FakeEventSource.instances.length).toBe(2);
     });
   });
+
+  it("stores the data source from the source event", () => {
+    ensureStream("/x", factory);
+    last().emitOpen();
+    last().emitRaw("source", JSON.stringify({ source: "simulator", simulated: true, reason: "rejected" }));
+    expect(useTerminalStore.getState().dataSource).toEqual({
+      source: "simulator",
+      simulated: true,
+      reason: "rejected",
+    });
+    last().emitRaw("source", "not json");
+    expect(useTerminalStore.getState().dataSource?.source).toBe("simulator");
+  });
 });

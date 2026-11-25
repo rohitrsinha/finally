@@ -1,4 +1,4 @@
-import { useTerminalStore, type Frame } from "@/lib/store";
+import { useTerminalStore, type DataSource, type Frame } from "@/lib/store";
 
 type Factory = (url: string) => EventSource;
 
@@ -58,6 +58,21 @@ function open(url: string, factory: Factory, retry = false): void {
       useTerminalStore.getState().ingest(frame);
     } catch (err) {
       console.error("Malformed price frame", err);
+    }
+  });
+
+  source.addEventListener("source", (e: MessageEvent) => {
+    try {
+      const d = JSON.parse(e.data) as DataSource;
+      if (d && typeof d.simulated === "boolean") {
+        useTerminalStore.getState().setDataSource({
+          source: String(d.source),
+          simulated: d.simulated,
+          reason: typeof d.reason === "string" ? d.reason : null,
+        });
+      }
+    } catch (err) {
+      console.error("Malformed source frame", err);
     }
   });
 
