@@ -58,6 +58,28 @@ describe("loadChatHistory", () => {
     await p;
     expect(useChatStore.getState().messages.map((m) => m.id)).toEqual(["1", "local-1"]);
   });
+  it("does not refetch once loaded", async () => {
+    vi.mocked(fetchChatHistory).mockResolvedValue([
+      { id: "1", role: "user", content: "hi", created_at: "t" },
+    ] as never);
+    await loadChatHistory();
+    await loadChatHistory();
+    expect(fetchChatHistory).toHaveBeenCalledTimes(1);
+    expect(useChatStore.getState().messages).toHaveLength(1);
+    expect(useChatStore.getState().restoredCount).toBe(1);
+  });
+  it("merge drops stale restored rows", async () => {
+    useChatStore.setState({
+      messages: [
+        { id: "1", role: "user", content: "old", actions: [], created_at: "", restored: true, error: false },
+      ],
+    });
+    vi.mocked(fetchChatHistory).mockResolvedValue([
+      { id: "1", role: "user", content: "old", created_at: "t" },
+    ] as never);
+    await loadChatHistory();
+    expect(useChatStore.getState().messages.map((m) => m.id)).toEqual(["1"]);
+  });
   it("flags error and retries", async () => {
     vi.mocked(fetchChatHistory).mockRejectedValueOnce(new Error("x"));
     await loadChatHistory();
