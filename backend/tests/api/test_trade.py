@@ -33,6 +33,7 @@ def _trade(c, ticker="aapl", side="buy", quantity=5):
 def app_client(make_app):
     app = make_app(source=StubSource())
     with TestClient(app) as c:
+        app.state.trade_service.price_wait = 0.05
         app.state.price_cache.update("AAPL", 100.0)
         yield app, c
 
@@ -181,3 +182,13 @@ def test_post_commit_portfolio_failure_returns_200(app_client, monkeypatch):
     body = r.json()
     assert body["portfolio"] is None
     assert body["trade"]["ticker"] == "AAPL"
+
+
+def test_untracked_buy_via_simulator(make_app):
+    app = make_app()
+    with TestClient(app) as c:
+        assert _trade(c, ticker="PYPL", quantity=1).status_code == 200
+        assert any(p.ticker == "PYPL" for p in repository.list_positions(_db(app)))
+        assert "PYPL" in app.state.source.get_tickers()
+        tickers = [w["ticker"] for w in c.get("/api/watchlist").json()]
+        assert "PYPL" not in tickers

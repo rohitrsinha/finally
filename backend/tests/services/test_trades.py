@@ -20,7 +20,7 @@ def parts(tmp_path):
     cache = PriceCache()
     cache.update("AAPL", 100.0)
     source = StubSource()
-    svc = TradeService(path, cache, source, asyncio.Lock())
+    svc = TradeService(path, cache, source, asyncio.Lock(), price_wait=0.05)
     return path, cache, source, svc
 
 
@@ -123,3 +123,71 @@ async def test_post_commit_portfolio_failure_is_best_effort(parts, monkeypatch):
     assert repository.get_cash_balance(path) == 9900.0
     with connect(path) as conn:
         assert conn.execute("SELECT COUNT(*) AS n FROM trades").fetchone()["n"] == 1
+
+
+class SeedingSource(StubSource):
+    def __init__(self, cache, delay=0.0):
+        super().__init__()
+        self.cache = cache
+        self.delay = delay
+
+    async def add_ticker(self, ticker):
+        await super().add_ticker(ticker)
+        self.started_with = (self.started_with or []) + [ticker]
+        if self.delay:
+            asyncio.get_running_loop().call_later(
+                self.delay, self.cache.update, ticker, 25.0
+            )
+        else:
+            self.cache.update(ticker, 25.0)
+
+
+def _svc(tmp_path, delay=None, wait=0.05):
+    path = tmp_path / "finally.db"
+    init_db(path)
+    cache = PriceCache()
+    source = StubSource() if delay is None else SeedingSource(cache, delay)
+    return path, source, TradeService(path, cache, source, asyncio.Lock(), price_wait=wait)
+
+
+async def test_untracked_buy_seeded_fills(tmp_path):
+    path, source, svc = _svc(tmp_path, delay=0.0)
+    res = await svc.execute("PYPL", "buy", 2)
+    assert res["trade"]["price"] == 25.0
+    assert source.added == ["PYPL"]
+    assert repository.list_positions(path)[0].quantity == 2.0
+
+
+async def test_untracked_buy_waits_for_delayed_price(tmp_path):
+    _, _, svc = _svc(tmp_path, delay=0.1, wait=1.0)
+    res = await svc.execute("PYPL", "buy", 1)
+    assert res["trade"]["price"] == 25.0
+
+
+async def test_no_price_keeps_tracking(tmp_path):
+    path, source, svc = _svc(tmp_path)
+    with pytest.raises(TradeError) as e:
+        await svc.execute("ZZZZ", "buy", 1)
+    assert e.value.code == "no_price"
+    assert source.added == ["ZZZZ"]
+    assert source.removed == []
+    assert repository.get_cash_balance(path) == 10000.0
+    with connect(path) as conn:
+        assert conn.execute("SELECT COUNT(*) AS n FROM trades").fetchone()["n"] == 0
+
+
+async def test_insufficient_cash_untracks_orphan(tmp_path):
+    _, source, svc = _svc(tmp_path, delay=0.0)
+    with pytest.raises(TradeError) as e:
+        await svc.execute("PYPL", "buy", 1_000_000)
+    assert e.value.code == "insufficient_cash"
+    assert source.removed == ["PYPL"]
+
+
+async def test_sell_unheld_unpriced_is_insufficient_shares(tmp_path):
+    _, source, svc = _svc(tmp_path)
+    with pytest.raises(TradeError) as e:
+        await svc.execute("ZZZZ", "sell", 1)
+    assert e.value.code == "insufficient_shares"
+    assert e.value.extra["held_quantity"] == 0.0
+    assert source.added == []
