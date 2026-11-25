@@ -184,10 +184,15 @@ export async function sendChatMessage(text: string): Promise<void> {
   const timer = setTimeout(() => controller.abort(), CHAT_TIMEOUT_MS);
   try {
     const reply = await sendChat(content, controller.signal);
-    useChatStore.setState((s) => ({
-      messages: [
-        ...s.messages.map((m) => (m.id === localId ? { ...m, id: reply.user_message_id } : m)),
-        {
+    useChatStore.setState((s) => {
+      // WR-07: a history (re)load during the send may already have restored this turn's
+      // user and/or assistant rows; keep ids unique instead of adding them twice.
+      const known = new Set(s.messages.filter((m) => m.id !== localId).map((m) => m.id));
+      const messages = known.has(reply.user_message_id)
+        ? s.messages.filter((m) => m.id !== localId)
+        : s.messages.map((m) => (m.id === localId ? { ...m, id: reply.user_message_id } : m));
+      if (!known.has(reply.id)) {
+        messages.push({
           id: reply.id,
           role: "assistant",
           content: reply.message,
@@ -195,10 +200,10 @@ export async function sendChatMessage(text: string): Promise<void> {
           created_at: reply.created_at,
           restored: false,
           error: reply.error !== null,
-        },
-      ],
-      unread: s.dockOpen ? s.unread : true,
-    }));
+        });
+      }
+      return { messages, unread: s.dockOpen ? s.unread : true };
+    });
     if (reply.error === null) applyChatActions(reply.actions ?? []);
   } catch {
     // Fixed copy only: never surface status codes or server detail (T-03-26).

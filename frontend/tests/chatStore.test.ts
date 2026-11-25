@@ -213,6 +213,41 @@ describe("sendChatMessage", () => {
       vi.useRealTimers();
     }
   });
+  it("keeps ids unique when history is re-fetched during an in-flight send (WR-07)", async () => {
+    vi.mocked(fetchChatHistory).mockRejectedValueOnce(new Error("down"));
+    await loadChatHistory();
+    expect(useChatStore.getState().historyStatus).toBe("error");
+
+    let resolveReply!: (r: ChatReply) => void;
+    vi.mocked(sendChat).mockReturnValue(new Promise((r) => (resolveReply = r)));
+    const send = sendChatMessage("buy 1 AAPL");
+
+    // Retry while the server has already stored the user row (U) and the reply (A).
+    vi.mocked(fetchChatHistory).mockResolvedValueOnce([
+      { id: "U", role: "user", content: "buy 1 AAPL", created_at: "t" },
+      { id: "A", role: "assistant", content: "done", created_at: "t" },
+    ]);
+    await loadChatHistory();
+    resolveReply(reply({ id: "A", user_message_id: "U", message: "done" }));
+    await send;
+
+    const ids = useChatStore.getState().messages.map((m) => m.id);
+    expect(ids).toEqual(["U", "A"]);
+  });
+  it("drops the local bubble when only the user row was restored (WR-07)", async () => {
+    vi.mocked(fetchChatHistory).mockRejectedValueOnce(new Error("down"));
+    await loadChatHistory();
+    let resolveReply!: (r: ChatReply) => void;
+    vi.mocked(sendChat).mockReturnValue(new Promise((r) => (resolveReply = r)));
+    const send = sendChatMessage("hi");
+    vi.mocked(fetchChatHistory).mockResolvedValueOnce([
+      { id: "U", role: "user", content: "hi", created_at: "t" },
+    ]);
+    await loadChatHistory();
+    resolveReply(reply({ id: "A", user_message_id: "U" }));
+    await send;
+    expect(useChatStore.getState().messages.map((m) => m.id)).toEqual(["U", "A"]);
+  });
   it("sets unread only while the dock is closed", async () => {
     vi.mocked(sendChat).mockResolvedValue(reply());
     await sendChatMessage("x");
