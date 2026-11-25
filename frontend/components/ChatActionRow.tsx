@@ -21,6 +21,11 @@ const GLYPH_CLASS: Record<ActionTone, string> = {
 
 function ChatActionRowImpl({ action }: { action: ChatAction }) {
   const d = describeAction(action);
+  // WR-04: only tickers the chart can show (watched or held) become buttons. Invalid
+  // LLM symbols, just-removed tickers and failed untracked buys render as plain text.
+  const watchlist = useTerminalStore((st) => st.watchlist);
+  const held = useTerminalStore((st) => st.held);
+  const selectable = (t: string) => Boolean(watchlist?.includes(t)) || held.includes(t);
   const attrs: Record<string, string | number> = {
     "data-kind": action.kind,
     "data-status": action.status,
@@ -50,6 +55,13 @@ function ChatActionRowImpl({ action }: { action: ChatAction }) {
           if (s.type === "num") {
             return (
               <span key={i} className="num">
+                {s.value}
+              </span>
+            );
+          }
+          if (s.type === "ticker" && !selectable(s.value)) {
+            return (
+              <span key={i} className="font-semibold">
                 {s.value}
               </span>
             );

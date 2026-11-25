@@ -113,7 +113,7 @@ describe("ChatActionRow", () => {
 
   it("ticker button selects ticker; null ticker has no button", () => {
     const select = vi.fn();
-    useTerminalStore.setState({ select } as never);
+    useTerminalStore.setState({ select, watchlist: ["NVDA"] } as never);
     const { rerender } = render(<ChatActionRow action={buy()} />);
     const btn = screen.getByTestId("chat-action-ticker-NVDA");
     expect(btn.getAttribute("aria-label")).toBe("Show NVDA chart");
@@ -122,5 +122,20 @@ describe("ChatActionRow", () => {
     rerender(<ChatActionRow action={{ kind: "trade", status: "failed", ticker: null, side: "buy",
       quantity: 5, code: "invalid_ticker" }} />);
     expect(screen.queryByRole("button")).toBeNull();
+  });
+
+  it("renders unwatched, unheld or invalid tickers as plain text (WR-04)", () => {
+    const select = vi.fn();
+    useTerminalStore.setState({ select, watchlist: ["AAPL"], held: ["META"] } as never);
+    const { rerender } = render(<ChatActionRow action={{ kind: "trade", status: "failed",
+      ticker: "Apple Inc", side: "buy", quantity: 1, code: "invalid_ticker" }} />);
+    expect(screen.queryByRole("button")).toBeNull();
+    expect(screen.getByTestId("chat-action").textContent).toContain("Apple Inc");
+    rerender(<ChatActionRow action={{ kind: "watchlist", status: "ok", ticker: "PYPL",
+      watchlist_action: "remove" }} />);
+    expect(screen.queryByRole("button")).toBeNull();
+    rerender(<ChatActionRow action={buy({ ticker: "META", side: "sell" })} />);
+    fireEvent.click(screen.getByTestId("chat-action-ticker-META"));
+    expect(select).toHaveBeenCalledWith("META");
   });
 });
