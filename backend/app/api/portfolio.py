@@ -15,7 +15,7 @@ from app.services.portfolio import get_portfolio
 from app.services.snapshots import downsample_snapshots
 from app.services.trades import TradeError, TradeService
 
-_BAD_REQUEST = {"invalid_ticker", "invalid_side", "invalid_quantity"}
+_BAD_REQUEST = {"invalid_ticker", "invalid_side", "invalid_quantity", "trade_too_small"}
 
 
 class TradeRequest(BaseModel):

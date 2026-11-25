@@ -1,10 +1,10 @@
-"""Read helpers for the FinAlly database."""
+"""Read and write helpers for the FinAlly database."""
 
 from __future__ import annotations
 
 from dataclasses import dataclass
 from datetime import UTC, datetime
-from decimal import ROUND_HALF_UP, Decimal
+from decimal import ROUND_DOWN, ROUND_UP, Decimal
 from pathlib import Path
 from uuid import uuid4
 
@@ -121,6 +121,9 @@ def is_watched(db_path: Path | str, ticker: str, *, user_id: str = DEFAULT_USER_
 
 _Q4 = Decimal("0.0001")
 _CENT = Decimal("0.01")
+# Smallest accepted trade value. Anything below would round to zero cash movement while still
+# moving shares (CR-01), so it is rejected before any write.
+MIN_TRADE_VALUE = Decimal("0.01")
 _AVG = Decimal("0.000001")
 
 
@@ -153,7 +156,15 @@ def apply_trade(
             ).fetchone()
             held = Decimal(repr(row["quantity"])).quantize(_Q4) if row else Decimal(0)
             avg = Decimal(repr(row["avg_cost"])) if row else Decimal(0)
-            total = (quantity * price).quantize(_CENT, ROUND_HALF_UP)
+            raw = quantity * price
+            # Full close of a dust position is exempt so no sub-cent shares are stranded (D-02);
+            # it cannot create money because sells round down and the shares leave the account.
+            if raw < MIN_TRADE_VALUE and not (side == "sell" and quantity == held):
+                raise TradeError(
+                    "trade_too_small", "Trade value must be at least $0.01", min_value=0.01
+                )
+            # Round against the user so a trade can never create money.
+            total = raw.quantize(_CENT, ROUND_UP if side == "buy" else ROUND_DOWN)
             if side == "buy":
                 if total > cash:
                     raise TradeError(
@@ -162,7 +173,7 @@ def apply_trade(
                         available_cash=float(cash),
                     )
                 new_qty = held + quantity
-                new_avg = (held * avg + quantity * price) / new_qty
+                new_avg = (held * avg + total) / new_qty
                 new_cash = cash - total
             else:
                 if quantity > held:
