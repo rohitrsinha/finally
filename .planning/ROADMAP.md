@@ -107,7 +107,7 @@ Plans:
   4. Malformed or invalid LLM output yields a user-visible message, never a server error, and with `LLM_MOCK=true` responses are deterministic (including a trade, a watchlist change, and a failure path) without calling OpenRouter
   5. With a real `OPENROUTER_API_KEY`, gpt-oss-120b via OpenRouter/Cerebras returns structured `{message, trades, watchlist_changes}` that is parsed and executed correctly; backend and frontend unit tests pass
 
-**Plans**: 15 plans
+**Plans**: 18 plans (15 complete, 3 gap closure)
 Plans:
 **Wave 1**
 
@@ -144,6 +144,15 @@ Plans:
 **Wave 7** *(blocked on Wave 6 completion)*
 
 - [x] 03-15-PLAN.md — Live structured-output spike with a real key, defaults from the result, real chat round trip (success criterion 5)
+
+**Wave 8** *(gap closure: UAT-1, UAT-2, CR-01)*
+
+- [ ] 03-16-PLAN.md — Grid reflow after chat collapse/expand (minmax(0,1fr) + min-width:0) and load-once chat history (UAT-1, CR-01)
+- [ ] 03-17-PLAN.md — Right-align user bubbles, left-align assistant bubbles (UAT-2)
+
+**Wave 9** *(blocked on Wave 8 completion)*
+
+- [ ] 03-18-PLAN.md — Browser geometry probe + human re-verification of UAT-1/UAT-2
 **UI hint**: yes
 **Research flag**: Spike first on structured-output (`response_format`) support for gpt-oss-120b via OpenRouter/Cerebras using the cerebras skill and about 20 live prompts. Keep a fallback JSON parse.
 
