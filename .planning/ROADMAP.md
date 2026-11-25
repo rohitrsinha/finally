@@ -135,7 +135,7 @@ Plans:
 
 **Wave 5** *(blocked on Wave 4 completion)*
 
-- [ ] 03-01-PLAN.md — litellm exact pin + pydantic behind a blocking human supply-chain checkpoint, scheduled late so it never stalls implementation (CHAT-02)
+- [x] 03-01-PLAN.md — litellm exact pin + pydantic behind a blocking human supply-chain checkpoint, scheduled late so it never stalls implementation (CHAT-02)
 
 **Wave 6** *(blocked on Wave 5 completion)*
 
@@ -167,5 +167,5 @@ Plans:
 |-------|----------------|--------|-----------|
 | 1. Live Streaming Terminal | 9/9 | Complete    | 2026-11-24 |
 | 2. Trading & Portfolio | 10/10 | Complete    | 2026-11-25 |
-| 3. AI Chat Copilot | 12/15 | In Progress|  |
+| 3. AI Chat Copilot | 13/15 | In Progress|  |
 | 4. Packaging & E2E | 0/TBD | Not started | - |
