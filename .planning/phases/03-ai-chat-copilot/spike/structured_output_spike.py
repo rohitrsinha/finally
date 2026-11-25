@@ -1,16 +1,14 @@
-"""Phase 3 spike: structured output (response_format) for gpt-oss-120b via OpenRouter/Cerebras.
+"""Phase 3 spike: structured output (response_format) for gpt-4.1-mini via OpenAI.
 
-NOT part of the app. Run manually by a human who has an OpenRouter key:
+NOT part of the app. Run manually by a human who has an OpenAI key:
 
     cd backend
-    export OPENROUTER_API_KEY=...            # read from env only; never printed or logged
+    export OPENAI_API_KEY=...            # read from env only; never printed or logged
     uv run --with "litellm==<pinned version>" python \
         ../.planning/phases/03-ai-chat-copilot/spike/structured_output_spike.py [options]
 
 Options:
     --no-response-format   Variant B: no response_format, schema described in the prompt only
-    --require-parameters   Variant C: add provider.require_parameters=true (fail instead of
-                           silently routing to an endpoint that ignores response_format)
     --runs N               Repeat the whole prompt set N times (default 1)
     --timeout S            Per-call timeout seconds (default 30)
 
@@ -39,7 +37,7 @@ from typing import Literal
 
 from pydantic import BaseModel
 
-MODEL = "openrouter/openai/gpt-oss-120b"
+MODEL = "openai/gpt-4.1-mini"
 
 
 class TradeAction(BaseModel):
@@ -135,14 +133,9 @@ async def one_call(litellm, label, history, user_msg, args):
     kwargs = dict(
         model=MODEL,
         messages=[{"role": "system", "content": SYSTEM}, *history, {"role": "user", "content": user_msg}],
-        reasoning_effort="low",
         timeout=args.timeout,
         num_retries=0,
     )
-    provider: dict = {"order": ["cerebras"]}
-    if args.require_parameters:
-        provider["require_parameters"] = True
-    kwargs["extra_body"] = {"provider": provider}
     if not args.no_response_format:
         kwargs["response_format"] = ChatReply
     t0 = time.perf_counter()
@@ -177,12 +170,11 @@ async def one_call(litellm, label, history, user_msg, args):
 async def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--no-response-format", action="store_true")
-    ap.add_argument("--require-parameters", action="store_true")
     ap.add_argument("--runs", type=int, default=1)
     ap.add_argument("--timeout", type=float, default=30.0)
     args = ap.parse_args()
-    if not os.environ.get("OPENROUTER_API_KEY"):
-        print("OPENROUTER_API_KEY not set in the environment; aborting.", file=sys.stderr)
+    if not os.environ.get("OPENAI_API_KEY"):
+        print("OPENAI_API_KEY not set in the environment; aborting.", file=sys.stderr)
         return 2
 
     import litellm  # imported late: heavy import; also reports import time
@@ -201,8 +193,8 @@ async def main() -> int:
     pct = lambda k: 100.0 * sum(1 for r in results if r[k]) / n  # noqa: E731
     errs = Counter(r["error"].split(":")[0] for r in results if r["error"])
     print("\n=== SUMMARY ===")
-    print(f"variant: response_format={'off' if args.no_response_format else 'on'} "
-          f"require_parameters={args.require_parameters}  calls={n}")
+    print(f"variant: response_format={'off' if args.no_response_format else 'on'}  "
+          f"calls={n}")
     print(f"errors: {dict(errs)}  empty-content: {pct('empty'):.0f}%")
     print(f"strict-schema-valid: {pct('strict_ok'):.0f}%   fallback-parse-recovered: {pct('fallback_ok'):.0f}%   "
           f"tolerant(message present): {pct('tolerant_ok'):.0f}%")

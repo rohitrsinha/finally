@@ -49,4 +49,4 @@ uv run market_data_demo.py   # live dashboard; runs 60s or until Ctrl+C
 | `SIMULATOR_EVENT_PROBABILITY` | `0.001` | Per-ticker, per-tick chance of a 2–5% move (clamped to 0–1). |
 | `SIMULATOR_SEED` | unset | Integer seed for deterministic simulated prices. |
 
-`OPENROUTER_API_KEY` and `LLM_MOCK` (see the root `.env.example`) will be used by the chat integration once it's built.
+`OPENAI_API_KEY` and `LLM_MOCK` (see the root `.env.example`) will be used by the chat integration once it's built.
