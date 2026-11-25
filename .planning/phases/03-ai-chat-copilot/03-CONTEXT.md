@@ -46,9 +46,23 @@ Out of this phase:
   - `✓ Added PYPL to watchlist`
 - **D-10:** Trade rows show **quantity · fill price · total**. The total is the amount actually charged or credited (Phase 2 02-07 rounding: buys round up, sells round down), taken from the trade result, not recomputed on the client.
 - **D-11:** A failed action is a **red row with its specific reason**, in the same layout as a success. Example: `✗ Buy 500 TSLA — insufficient cash (need $x, have $y)`. Reasons come from the existing `TradeError` codes and messages and the watchlist service errors. The assistant's text also tells the user what happened: failures are fed back so the reply can mention them (PLAN.md §9).
-- **D-12:** Multi-action replies:
+  - *Clarified after research:* the reply text is generated before the actions run.
+  - Required: the action rows carry the authoritative reason, and outcomes are fed into the next turn's history.
+  - Planner's discretion: whether a short follow-up narration call corrects the reply text when an action fails or is skipped. The reply must never claim success next to a red row.
+- **D-12 (revised after research):** Multi-action replies:
   - Actions run **in order, each independently**. One failure does not stop or roll back the others (CHAT-03 "reported individually").
-  - If an action **depends on an earlier action in the same reply that failed** (same ticker; e.g. `buy 10 PYPL` failed, then `sell 5 PYPL`), it is **not attempted**. It shows as skipped with the reason, e.g. `— skipped: depends on failed Buy 10 PYPL`, and execution continues with the next action.
+  - Dependencies are **outcome-based**. Each action is checked against the state the earlier actions in the same reply *actually* produced. An action is **dependent** (and **skipped**, not attempted) only if it is no longer feasible *because* an earlier action failed.
+  - Example: the user holds 14 shares and `buy 6` fails.
+    - `sell 15` is skipped, because it needed the failed buy: `— skipped: depends on failed Buy 6 X`.
+    - `sell 10` still executes, because it is feasible without the buy.
+  - Actions that are infeasible for other reasons fail normally with their own reason (D-11). Independent actions always run.
+  - Keep the dependency analysis in one isolated, unit-tested function.
+- **D-21 (added after research): confirmation for dependent multi-action commands.**
+  - Single-action commands, and multi-action commands whose actions are **independent**, execute immediately (PLAN.md auto-execute, D-17).
+  - When a command contains **actions that depend on each other** (e.g. "buy 6 NVDA then sell 15 NVDA"), FinAlly does not execute yet. It first replies with the analyzed plan: the ordered steps and which step depends on which.
+  - After the user clearly confirms ("yes", "do it"), it executes the steps as a **daisy chain** in the confirmed order. Each dependent step runs only if its prerequisite succeeded; otherwise it is skipped per D-12.
+  - Confirmation follows D-17 "clear agreement". The plan must be in recent history, and the confirmed actions must match the proposed plan.
+  - Whether dependency detection happens in the LLM (prompted to propose a plan instead of acting), on the backend (pre-analysis of the returned actions, holding them as a pending plan until the user confirms), or both is for the planner/researcher. The backend must never execute a dependent chain without a confirmation turn.
 - **D-13:** Execution order within a reply is **trades first, then watchlist changes**. Buying an off-watchlist ticker already works, because the trade path tracks and prices it (Phase 2 02-08 / GR-01).
 - **D-14:** There is a sanity **cap of about 10 actions per reply**. Actions beyond the cap are not executed and show as skipped: `too many actions in one request`.
 - **D-15:** When a chat action succeeds, the terminal gives the **same feedback as a manual trade**:

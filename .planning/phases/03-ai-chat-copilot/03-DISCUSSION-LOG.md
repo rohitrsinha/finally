@@ -69,3 +69,16 @@
 ## Deferred Ideas
 
 None.
+
+---
+
+## Post-research clarifications (2026-11-25)
+
+| Question | Options | Selected |
+|----------|---------|----------|
+| How should failed actions be reflected in the reply text? | 1 call + rows, 2nd call on failure / Single call only / Always two calls | Other: "On a multi task command, first perform dependency analysis. Verify with user and then daisy chain dependent task" |
+| Which actions count as dependent? | Only sell after failed buy / Any later trade, same ticker | Other: "Check for dependency. E.g. user has 14 shares, buy 6 fails → sell 15 skipped, sell 10 executed. Analyze dependencies, then decide to skip or execute." |
+| Which commands need a confirmation step? | Only multi-action with dependencies / Any multi-action / Every trade | Only multi-action with dependencies |
+| Outcome-based dependency rule correct? | Yes, outcome-based / Adjust | Yes, outcome-based |
+
+**Result:** D-12 revised (outcome-based dependency), D-21 added (plan + confirm + daisy chain for dependent multi-action commands), D-11 clarified (narration call left to the planner; the reply must not claim success next to a red row).
