@@ -291,10 +291,12 @@ Client-side (pre-request) and backend `error.code` map to the same strings. `{TI
 | `no_price` | 409 | `No live price for {TICKER} yet. Try again in a few seconds, or check the symbol.` |
 | `insufficient_cash` | 409 | `Not enough cash to buy {qty} {TICKER}. Available: ${cash}.` (if backend does not return cash, fall back to `Not enough cash to buy {qty} {TICKER}. Reduce the quantity.`) |
 | `insufficient_shares` | 409 | `You hold {held} {TICKER}; can't sell {qty}.` (if held = none: `You don't hold any {TICKER} to sell.`; fallback without data: `Not enough shares of {TICKER} to sell. Reduce the quantity.`) |
-| `network` (fetch rejects / timeout / 5xx / unparseable body) | client | `Couldn't reach the server. Check your connection and try again.` |
+| `network` (4xx with unparseable body, 422) | client | `Couldn't reach the server. Check your connection and try again.` |
+| `unknown_outcome` (fetch rejects / 5xx; refetch did not show the fill) | client | `Trade status unknown. Check your positions before trying again.` Inputs kept; the portfolio is re-checked once more after 2.5s. |
+| `outcome_filled` (fetch rejects / 5xx; refetch shows the position moved) | client | `Your {side} of {qty} {TICKER} went through. Positions updated.` Shown in green as `trade-notice`; quantity cleared; position row gets the fill highlight. |
 | unknown code | any | use backend `error.message` verbatim if present, else the `network` copy |
 
-Gap closure 02-10: no_price copy changed (WR-03); trade_too_small added (CR-01); 5xx/network failures refetch GET /api/portfolio (WR-01).
+Gap closure 02-10: no_price copy changed (WR-03); trade_too_small added (CR-01); 5xx/network failures refetch GET /api/portfolio (WR-01). Review fix GR-03: 5xx/network copy now reflects the refetch result instead of prompting a retry.
 
 Tone: terse, factual, no exclamation marks, no emoji. Messages never blame the user; the trade changed nothing and the line says so implicitly by staying red and preserving inputs.
 
@@ -324,6 +326,7 @@ Inherited Phase 1 testids unchanged (`positions-panel`, `heatmap-panel`, `pnl-pa
 | Sell button | `trade-sell-button` | `disabled` when invalid/in flight |
 | Success line | `trade-success` | `data-side="buy|sell"`, `data-ticker`, `data-quantity`, `data-price` (raw numbers) |
 | Error line | `trade-error` | `data-code="{error code}"` (incl. `network`) |
+| Recovered-fill notice | `trade-notice` | `data-code="outcome_filled"` |
 | Positions table body | `positions-table` | |
 | Positions header row | `positions-header` | |
 | Position row | `position-row-{TICKER}` | `data-selected="true|false"`, `data-highlight="true|false"` (true during the 1000ms fill highlight) |

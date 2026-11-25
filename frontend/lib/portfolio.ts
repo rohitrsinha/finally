@@ -99,6 +99,16 @@ export function applyTradeResult(res: TradeResult): void {
   if (res.portfolio === null) void refreshPortfolio();
 }
 
+/**
+ * Highlight a fill that was detected by a refetch rather than a trade response
+ * (GR-03: the confirmation was lost to a network error or 5xx).
+ */
+export function noteRecoveredFill(ticker: string, side: TradeSide): void {
+  usePortfolioStore.setState((s) => ({
+    lastFill: { ticker, side, seq: (s.lastFill?.seq ?? 0) + 1, at: Date.now() },
+  }));
+}
+
 export async function submitTrade(
   ticker: string,
   side: TradeSide,

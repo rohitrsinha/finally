@@ -8,7 +8,7 @@ vi.mock("@/lib/api", async (orig) => ({
 }));
 import { ApiError, apiJson, executeTrade } from "@/lib/api";
 import { TradeBar } from "@/components/TradeBar";
-import { resetPortfolioForTests } from "@/lib/portfolio";
+import { resetPortfolioForTests, usePortfolioStore } from "@/lib/portfolio";
 
 const mocked = vi.mocked(executeTrade);
 const getMock = vi.mocked(apiJson);
@@ -139,14 +139,28 @@ describe("TradeBar", () => {
     await waitFor(() => expect(screen.getByTestId("trade-bar")).toHaveAttribute("aria-busy", "false"));
   });
 
-  it("maps network failures", async () => {
+  it("reports an unknown outcome (not a retry prompt) on network failures", async () => {
     mocked.mockRejectedValue(new TypeError("fetch failed"));
     render(<TradeBar />);
     fill("AAPL", "1");
     fireEvent.click(screen.getByTestId("trade-buy-button"));
     const err = await screen.findByTestId("trade-error");
+    expect(err).toHaveAttribute("data-code", "unknown_outcome");
+    expect(err).toHaveTextContent(
+      "Trade status unknown. Check your positions before trying again.",
+    );
+    expect(err).not.toHaveTextContent("Check your connection and try again");
+    expect(screen.getByTestId("trade-quantity-input")).toHaveValue("1");
+  });
+
+  it("keeps the network copy for a 422 (request rejected, nothing committed)", async () => {
+    mocked.mockRejectedValue(new ApiError(422, { detail: [] }));
+    render(<TradeBar />);
+    fill("AAPL", "1");
+    fireEvent.click(screen.getByTestId("trade-buy-button"));
+    const err = await screen.findByTestId("trade-error");
     expect(err).toHaveAttribute("data-code", "network");
-    expect(err).toHaveTextContent("Couldn't reach the server. Check your connection and try again.");
+    expect(getMock).not.toHaveBeenCalled();
   });
 
   it("maps trade_too_small and focuses quantity", async () => {
@@ -183,9 +197,66 @@ describe("TradeBar", () => {
     fill("AAPL", "1");
     fireEvent.click(screen.getByTestId("trade-buy-button"));
     const err = await screen.findByTestId("trade-error");
-    expect(err).toHaveAttribute("data-code", "network");
-    await waitFor(() => expect(getMock).toHaveBeenCalledTimes(1));
+    expect(err).toHaveAttribute("data-code", "unknown_outcome");
+    expect(getMock).toHaveBeenCalledTimes(1);
     expect(getMock).toHaveBeenCalledWith("/api/portfolio");
+  });
+
+  it("says the trade went through when the refetch shows the fill", async () => {
+    const pos = (quantity: number) => ({
+      ticker: "AAPL",
+      quantity,
+      avg_cost: 100,
+      current_price: 100,
+      market_value: quantity * 100,
+      unrealized_pnl: 0,
+      unrealized_pnl_percent: 0,
+    });
+    usePortfolioStore.setState({ portfolio: { ...portfolio, positions: [pos(2)] } });
+    getMock.mockResolvedValue({ ...portfolio, positions: [pos(3)] });
+    mocked.mockRejectedValue(new ApiError(502, null));
+    render(<TradeBar />);
+    fill("AAPL", "1");
+    fireEvent.click(screen.getByTestId("trade-buy-button"));
+    const note = await screen.findByTestId("trade-notice");
+    expect(note).toHaveAttribute("data-code", "outcome_filled");
+    expect(note).toHaveTextContent("Your buy of 1 AAPL went through. Positions updated.");
+    expect(screen.queryByTestId("trade-error")).toBeNull();
+    expect(screen.getByTestId("trade-quantity-input")).toHaveValue("");
+    expect(usePortfolioStore.getState().lastFill).toMatchObject({ ticker: "AAPL", side: "buy" });
+  });
+
+  it("re-checks later and reports a fill that committed after the first refetch", async () => {
+    const pos = {
+      ticker: "AAPL",
+      quantity: 1,
+      avg_cost: 100,
+      current_price: 100,
+      market_value: 100,
+      unrealized_pnl: 0,
+      unrealized_pnl_percent: 0,
+    };
+    usePortfolioStore.setState({ portfolio });
+    getMock.mockResolvedValueOnce(portfolio).mockResolvedValueOnce({
+      ...portfolio,
+      positions: [pos],
+    });
+    mocked.mockRejectedValue(new TypeError("fetch failed"));
+    render(<TradeBar />);
+    fill("AAPL", "1");
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    fireEvent.click(screen.getByTestId("trade-buy-button"));
+    expect(await screen.findByTestId("trade-error")).toHaveAttribute(
+      "data-code",
+      "unknown_outcome",
+    );
+    await act(async () => {
+      vi.advanceTimersByTime(2600);
+    });
+    const note = await screen.findByTestId("trade-notice");
+    expect(note).toHaveAttribute("data-code", "outcome_filled");
+    expect(getMock).toHaveBeenCalledTimes(2);
+    expect(screen.queryByTestId("trade-error")).toBeNull();
   });
 
   it("refetches the portfolio after a non-ApiError rejection", async () => {

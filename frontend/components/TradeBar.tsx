@@ -3,13 +3,22 @@
 import { useEffect, useRef, useState } from "react";
 import { ApiError } from "@/lib/api";
 import { fmtQty, fmtUsd } from "@/lib/format";
-import { refreshPortfolio, submitTrade, type TradeSide } from "@/lib/portfolio";
+import {
+  noteRecoveredFill,
+  refreshPortfolio,
+  submitTrade,
+  usePortfolioStore,
+  type TradeSide,
+} from "@/lib/portfolio";
 import { normalizeTicker } from "@/lib/ticker";
 
 const MIN_QTY = 0.0001;
 const MAX_QTY = 1_000_000;
 const HOLD_MS = 3000;
 const FADE_MS = 300;
+// Second portfolio check after an uncertain failure. Longer than the backend's
+// untracked-buy price wait (2s), so a trade still in flight has committed by then.
+const LATE_CHECK_MS = 2500;
 
 interface Success {
   side: TradeSide;
@@ -18,6 +27,10 @@ interface Success {
   price: number;
 }
 interface Failure {
+  code: string;
+  message: string;
+}
+interface Notice {
   code: string;
   message: string;
 }
@@ -46,7 +59,23 @@ const COPY = {
   invalid_quantity: "Enter a quantity of at least 0.0001, up to 4 decimal places.",
   trade_too_small: "Trade value is under $0.01. Increase the quantity.",
   network: "Couldn't reach the server. Check your connection and try again.",
+  // 5xx / network error: the trade may have committed, so never just say "retry" (GR-03).
+  unknown_outcome: "Trade status unknown. Check your positions before trying again.",
 };
+
+/** Held quantity of ``ticker`` in the current portfolio store, or null if not loaded. */
+function heldQty(ticker: string): number | null {
+  const p = usePortfolioStore.getState().portfolio;
+  if (!p) return null;
+  return p.positions.find((x) => x.ticker === ticker)?.quantity ?? 0;
+}
+
+/** True if the position moved in the trade's direction since ``before`` was read. */
+function filledSince(before: number | null, ticker: string, side: TradeSide): boolean {
+  const after = heldQty(ticker);
+  if (before === null || after === null) return false;
+  return side === "buy" ? after > before + 1e-9 : after < before - 1e-9;
+}
 
 function numField(obj: unknown, key: string): number | null {
   if (obj && typeof obj === "object") {
@@ -127,6 +156,8 @@ export function TradeBar() {
   const [success, setSuccess] = useState<Success | null>(null);
   const [fading, setFading] = useState(false);
   const [failure, setFailure] = useState<Failure | null>(null);
+  const [notice, setNotice] = useState<Notice | null>(null);
+  const attempt = useRef(0);
   const tickerRef = useRef<HTMLInputElement>(null);
   const qtyRef = useRef<HTMLInputElement>(null);
   const timers = useRef<ReturnType<typeof setTimeout>[]>([]);
@@ -156,16 +187,43 @@ export function TradeBar() {
     (TICKER_FIELD_CODES.has(f.code) ? tickerRef : qtyRef).current?.focus();
   };
 
+  /**
+   * After a 5xx or network error, refetch the portfolio and report whether the trade
+   * actually went through. Returns true once the outcome is settled.
+   */
+  const checkOutcome = async (
+    id: number,
+    t: string,
+    side: TradeSide,
+    n: number,
+    before: number | null,
+  ): Promise<boolean> => {
+    await refreshPortfolio();
+    if (id !== attempt.current) return true; // a newer submit owns the status line
+    if (!filledSince(before, t, side)) return false;
+    setFailure(null);
+    setQty("");
+    noteRecoveredFill(t, side);
+    setNotice({
+      code: "outcome_filled",
+      message: `Your ${side} of ${fmtQty(n)} ${t} went through. Positions updated.`,
+    });
+    return true;
+  };
+
   const submit = async (side: TradeSide) => {
     if (busy) return;
     clearTimers();
     setSuccess(null);
     setFailure(null);
+    setNotice(null);
+    const id = ++attempt.current;
     const t = normalizeTicker(ticker);
     if (!t) return fail({ code: "invalid_ticker", message: COPY.invalid_ticker });
     const n = Number(qty);
     if (!validQty(n)) return fail({ code: "invalid_quantity", message: COPY.invalid_quantity });
     setBusy(true);
+    const before = heldQty(t);
     try {
       const res = await submitTrade(t, side, n);
       setQty("");
@@ -177,8 +235,17 @@ export function TradeBar() {
       });
       qtyRef.current?.focus();
     } catch (err) {
-      // A network error or 5xx may hide a trade that committed (WR-01); 4xx changed nothing.
-      if (!(err instanceof ApiError) || err.status >= 500) void refreshPortfolio();
+      // A network error or 5xx may hide a trade that committed (WR-01, GR-03); 4xx
+      // changed nothing. Let the refetch decide the copy instead of prompting a retry.
+      if (!(err instanceof ApiError) || err.status >= 500) {
+        if (await checkOutcome(id, t, side, n, before)) return;
+        fail({ code: "unknown_outcome", message: COPY.unknown_outcome });
+        // The server may still be working (lock or price wait); look once more later.
+        timers.current.push(
+          setTimeout(() => void checkOutcome(id, t, side, n, before), LATE_CHECK_MS),
+        );
+        return;
+      }
       fail(mapError(err, t, n));
     } finally {
       setBusy(false);
@@ -212,6 +279,7 @@ export function TradeBar() {
           onChange={(e) => {
             setTicker(e.target.value.toUpperCase());
             setFailure(null);
+            setNotice(null);
           }}
           className={`${INPUT} w-24 uppercase ${tickerInvalid ? "border-down" : "border-line"}`}
         />
@@ -229,6 +297,7 @@ export function TradeBar() {
           onChange={(e) => {
             setQty(sanitizeQty(e.target.value));
             setFailure(null);
+            setNotice(null);
           }}
           className={`${INPUT} w-28 text-right ${qtyInvalid ? "border-down" : "border-line"}`}
         />
@@ -266,6 +335,11 @@ export function TradeBar() {
           >
             {success.side === "buy" ? "Bought" : "Sold"} {fmtQty(success.quantity)}{" "}
             {success.ticker} @ {fmtUsd(success.price)}
+          </p>
+        ) : null}
+        {notice ? (
+          <p data-testid="trade-notice" data-code={notice.code} className="text-up">
+            {notice.message}
           </p>
         ) : null}
         {failure ? (
