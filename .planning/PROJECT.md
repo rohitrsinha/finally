@@ -26,11 +26,11 @@ FinAlly (Finance Ally) is a visually stunning, single-container AI trading works
 - ✓ Portfolio: market-order trades (buy/sell, fractional, cash/share validation, sub-cent trades rejected, rounding against the user), positions with avg cost, unrealized P&L, total value; buying an off-watchlist ticker tracks and prices it — Phase 2
 - ✓ Portfolio snapshots at startup, every 30s and after each trade (unpriced holdings at avg cost); `GET /api/portfolio/history` — Phase 2
 - ✓ Trade bar, live positions table, squarified heatmap and P&L chart from the $10,000 baseline — Phase 2
+- ✓ LLM chat: LiteLLM → OpenAI `openai/gpt-4.1-mini` with structured output `{message, trades, watchlist_changes}`, auto-execution through the trade/watchlist services with validation errors reported inline, history in `chat_messages`; `LLM_MOCK=true` deterministic mock — Phase 3
+- ✓ Docked/collapsible AI chat panel (light markdown, inline action rows, suggestion chips, history restore, terminal refresh after actions); hidden tabs release their SSE connection so many-tab use stays LIVE — Phase 3
 
 ### Active
 
-- [ ] LLM chat: LiteLLM → OpenAI `openai/gpt-4.1-mini` (cerebras-inference skill, now OpenAI-based), structured output `{message, trades, watchlist_changes}`, auto-execution with validation errors reported back, history in `chat_messages`
-- [ ] `LLM_MOCK=true` deterministic mock responses for tests
 - [ ] Next.js TypeScript static-export frontend with Tailwind dark theme: watchlist with price flashes + sparklines + daily change %, main chart for selected ticker, portfolio heatmap (treemap), P&L chart, positions table, trade bar, collapsible AI chat panel with inline action confirmations, header with live total value / cash / connection status dot
 - [ ] Multi-stage Dockerfile (Node 20 → Python 3.12 + uv), named volume for SQLite, optional docker-compose.yml
 - [ ] Start/stop scripts: `scripts/start_mac.sh`, `stop_mac.sh`, `start_windows.ps1`, `stop_windows.ps1` (idempotent)
@@ -98,4 +98,4 @@ This document evolves at phase transitions and milestone boundaries.
 4. Update Context with current state
 
 ---
-*Last updated: 2026-11-25 after Phase 2 (Trading & Portfolio)*
+*Last updated: 2026-11-25 after Phase 3 (AI Chat Copilot)*
