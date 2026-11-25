@@ -90,7 +90,7 @@ Plans:
 
 **Gap closure — Wave 2** *(blocked on gap Wave 1)*
 
-- [ ] 02-10-PLAN.md — Trade bar: trade_too_small copy, accurate no_price copy, portfolio refetch on 5xx/network/null; full phase gate + live smoke (UI-08, PORT-03, PORT-04, PORT-06)
+- [x] 02-10-PLAN.md — Trade bar: trade_too_small copy, accurate no_price copy, portfolio refetch on 5xx/network/null; full phase gate + live smoke (UI-08, PORT-03, PORT-04, PORT-06)
 **UI hint**: yes
 
 ### Phase 3: AI Chat Copilot
@@ -130,6 +130,6 @@ Plans:
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
 | 1. Live Streaming Terminal | 9/9 | Complete    | 2026-11-24 |
-| 2. Trading & Portfolio | 9/10 | In Progress|  |
+| 2. Trading & Portfolio | 10/10 | Complete   | 2026-11-25 |
 | 3. AI Chat Copilot | 0/TBD | Not started | - |
 | 4. Packaging & E2E | 0/TBD | Not started | - |
