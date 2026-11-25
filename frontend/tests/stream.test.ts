@@ -1,11 +1,15 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { ensureStream, resetStreamForTests } from "@/lib/stream";
+import { HIDDEN_CLOSE_MS, ensureStream, resetStreamForTests } from "@/lib/stream";
 import { resetStoreForTests, useTerminalStore } from "@/lib/store";
 import { FakeEventSource } from "./helpers/fakeEventSource";
 
 const factory = (u: string) => new FakeEventSource(u) as unknown as EventSource;
 const last = () => FakeEventSource.instances[FakeEventSource.instances.length - 1];
 const status = () => useTerminalStore.getState().status;
+const setVisibility = (v: "visible" | "hidden") => {
+  Object.defineProperty(document, "visibilityState", { configurable: true, get: () => v });
+  document.dispatchEvent(new Event("visibilitychange"));
+};
 
 describe("stream", () => {
   beforeEach(() => {
@@ -15,6 +19,7 @@ describe("stream", () => {
     resetStoreForTests();
   });
   afterEach(() => {
+    setVisibility("visible");
     resetStreamForTests();
     vi.useRealTimers();
   });
@@ -138,5 +143,64 @@ describe("stream", () => {
     resetStoreForTests();
     vi.advanceTimersByTime(20_000);
     expect(status()).toBe("connecting");
+  });
+
+  describe("hidden tabs release their connection slot", () => {
+    it("closes after the grace period and reopens on show", () => {
+      ensureStream("/x", factory);
+      const first = last();
+      first.emitOpen();
+      setVisibility("hidden");
+      vi.advanceTimersByTime(HIDDEN_CLOSE_MS - 1);
+      expect(first.closed).toBe(false);
+      vi.advanceTimersByTime(1);
+      expect(first.closed).toBe(true);
+      // Paused, not failed: no OFFLINE escalation while hidden.
+      vi.advanceTimersByTime(60_000);
+      expect(status()).not.toBe("offline");
+      expect(FakeEventSource.instances.length).toBe(1);
+
+      setVisibility("visible");
+      expect(FakeEventSource.instances.length).toBe(2);
+      expect(status()).toBe("reconnecting");
+      last().emitOpen();
+      expect(status()).toBe("live");
+      expect(useTerminalStore.getState().baselineNext).toBe(true);
+    });
+
+    it("a quick hide/show keeps the same stream", () => {
+      ensureStream("/x", factory);
+      const first = last();
+      first.emitOpen();
+      setVisibility("hidden");
+      vi.advanceTimersByTime(HIDDEN_CLOSE_MS - 500);
+      setVisibility("visible");
+      vi.advanceTimersByTime(HIDDEN_CLOSE_MS * 2);
+      expect(first.closed).toBe(false);
+      expect(FakeEventSource.instances.length).toBe(1);
+    });
+
+    it("cancels a pending backoff retry while hidden", () => {
+      ensureStream("/x", factory);
+      last().emitError(2);
+      setVisibility("hidden");
+      vi.advanceTimersByTime(HIDDEN_CLOSE_MS);
+      const n = FakeEventSource.instances.length;
+      expect(last().closed).toBe(true);
+      vi.advanceTimersByTime(30_000);
+      expect(FakeEventSource.instances.length).toBe(n);
+      setVisibility("visible");
+      expect(FakeEventSource.instances.length).toBe(n + 1);
+    });
+
+    it("ensureStream while paused does not open a second stream", () => {
+      ensureStream("/x", factory);
+      setVisibility("hidden");
+      vi.advanceTimersByTime(HIDDEN_CLOSE_MS);
+      ensureStream("/x", factory);
+      expect(FakeEventSource.instances.length).toBe(1);
+      setVisibility("visible");
+      expect(FakeEventSource.instances.length).toBe(2);
+    });
   });
 });

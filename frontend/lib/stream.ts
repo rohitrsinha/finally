@@ -4,12 +4,20 @@ type Factory = (url: string) => EventSource;
 
 const MAX_BACKOFF = 10000;
 const OFFLINE_AFTER_MS = 10_000;
+// Browsers allow ~6 HTTP/1.1 connections per origin and every open EventSource
+// pins one, so a 7th tab sat on RECONNECTING forever. Hidden tabs release
+// their stream after this grace period and reopen it when shown again.
+export const HIDDEN_CLOSE_MS = 3000;
 
 let es: EventSource | null = null;
 let backoff = 1000;
 let timer: ReturnType<typeof setTimeout> | null = null;
 let everOpened = false;
 let offlineTimer: ReturnType<typeof setTimeout> | null = null;
+let hideTimer: ReturnType<typeof setTimeout> | null = null;
+let paused = false;
+let current: { url: string; factory: Factory } | null = null;
+let visibilityBound = false;
 
 /** First failure starts the OFFLINE escalation; repeats never restart it (WR-04). */
 function noteFailure(): void {
@@ -71,11 +79,42 @@ function open(url: string, factory: Factory, retry = false): void {
   };
 }
 
+/** Close the stream (and any pending retry) without counting it as a failure. */
+function pause(): void {
+  hideTimer = null;
+  if (!es && !timer) return;
+  if (timer) clearTimeout(timer);
+  timer = null;
+  if (es) es.close();
+  es = null;
+  clearFailure();
+  paused = true;
+}
+
+function onVisibilityChange(): void {
+  if (document.visibilityState === "hidden") {
+    if (!hideTimer && !paused) hideTimer = setTimeout(pause, HIDDEN_CLOSE_MS);
+    return;
+  }
+  if (hideTimer) clearTimeout(hideTimer);
+  hideTimer = null;
+  if (paused && current) {
+    paused = false;
+    backoff = 1000;
+    open(current.url, current.factory, true);
+  }
+}
+
 export function ensureStream(
   url = "/api/stream/prices",
   factory: Factory = (u) => new EventSource(u),
 ): void {
-  if (es || timer) return;
+  current = { url, factory };
+  if (!visibilityBound && typeof document !== "undefined") {
+    document.addEventListener("visibilitychange", onVisibilityChange);
+    visibilityBound = true;
+  }
+  if (es || timer || paused) return;
   open(url, factory);
 }
 
@@ -87,4 +126,12 @@ export function resetStreamForTests(): void {
   backoff = 1000;
   everOpened = false;
   clearFailure();
+  if (hideTimer) clearTimeout(hideTimer);
+  hideTimer = null;
+  paused = false;
+  current = null;
+  if (visibilityBound && typeof document !== "undefined") {
+    document.removeEventListener("visibilitychange", onVisibilityChange);
+  }
+  visibilityBound = false;
 }
