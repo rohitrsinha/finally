@@ -59,6 +59,7 @@ def create_app(
     watchlist_service = WatchlistService(config.db_path, cache, source, lock)
     snapshot_service = SnapshotService(config.db_path, cache, lock, interval=snapshot_interval)
     trade_service = TradeService(config.db_path, cache, source, lock, snapshots=snapshot_service)
+    snapshot_service.add_maintenance(trade_service.sweep_orphans_locked)
 
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:

@@ -47,10 +47,16 @@ class TradeService:
         *,
         snapshots: SnapshotService | None = None,
         price_wait: float = 2.0,
+        orphan_ttl: float = 120.0,
     ) -> None:
         # Seconds to wait for a first quote after starting to track a ticker. The wait
         # runs outside the shared lock; the price is re-read under the lock before filling.
         self.price_wait = price_wait
+        # Seconds a ticker that a failed buy started tracking may stay tracked without
+        # being held or watched, before ``sweep_orphans_locked`` drops it (GR-02).
+        self.orphan_ttl = orphan_ttl
+        # Trade-initiated tickers not yet bought: ticker -> loop time of last attempt.
+        self._pending: dict[str, float] = {}
         self._snapshots = snapshots
         self._db_path = db_path
         self._cache = cache
@@ -76,7 +82,7 @@ class TradeService:
         async with self._lock:
             price = self._cache.get_price(t)
             if price is not None:
-                return await self._fill_locked(t, s, qty, price, started_tracking)
+                return await self._fill_locked(t, s, qty, price)
             if s == "sell":
                 held = await asyncio.to_thread(repository.has_open_position, self._db_path, t)
                 if not held:
@@ -97,40 +103,44 @@ class TradeService:
                         "no_price", f"No live price for {t} yet; try again in a few seconds"
                     ) from None
                 started_tracking = True
-        # GR-01: wait for the first quote WITHOUT holding the shared lock, so other trades,
-        # watchlist edits and snapshots are not stalled for up to ``price_wait`` seconds.
-        await self._await_price(t)
-        async with self._lock:
-            # Re-read under the lock: the fill price must be the cache value at the moment
-            # the trade is applied (D-16), and the ticker may have been untracked meanwhile.
-            price = self._cache.get_price(t)
-            if price is None:
-                # Deliberately keep the ticker tracked: Massive prices a new ticker only
-                # on its next rate-limited poll, so untracking would make every retry
-                # re-add and time out again. An invalid symbol stays in the batched poll
-                # until restart (tracked set is rebuilt from the DB).
-                raise TradeError(
-                    "no_price", f"No live price for {t} yet; try again in a few seconds"
-                )
-            return await self._fill_locked(t, s, qty, price, started_tracking)
-
-    async def _fill_locked(
-        self, t: str, s: str, qty: Decimal, price: float, started_tracking: bool
-    ) -> dict:
-        """Apply the trade at ``price`` and do best-effort post-commit work (lock held)."""
+            if started_tracking or t in self._pending:
+                self._pending[t] = asyncio.get_running_loop().time()
         try:
-            trade = await asyncio.to_thread(
-                repository.apply_trade,
-                self._db_path,
-                ticker=t,
-                side=s,
-                quantity=qty,
-                price=Decimal(repr(price)),
-            )
-        except TradeError:
-            if started_tracking:
-                await self._untrack_if_orphan_locked(t)
+            # GR-01: wait for the first quote WITHOUT holding the shared lock, so other
+            # trades, watchlist edits and snapshots are not stalled for ``price_wait``.
+            await self._await_price(t)
+            async with self._lock:
+                # Re-read under the lock: the fill price must be the cache value at the
+                # moment the trade is applied (D-16); the ticker may have been untracked.
+                price = self._cache.get_price(t)
+                if price is None:
+                    await self._on_no_price_locked(t)
+                    raise TradeError(
+                        "no_price", f"No live price for {t} yet; try again in a few seconds"
+                    )
+                return await self._fill_locked(t, s, qty, price)
+        except TradeError as exc:
+            if started_tracking and exc.code != "no_price":
+                await self._release_pending(t)
             raise
+        except BaseException:
+            # GR-02: DB errors and cancellation must not leave an orphan tracked. If this
+            # inline cleanup cannot run, the ``_pending`` entry lets the sweep catch it.
+            if started_tracking:
+                await self._release_pending(t)
+            raise
+
+    async def _fill_locked(self, t: str, s: str, qty: Decimal, price: float) -> dict:
+        """Apply the trade at ``price`` and do best-effort post-commit work (lock held)."""
+        trade = await asyncio.to_thread(
+            repository.apply_trade,
+            self._db_path,
+            ticker=t,
+            side=s,
+            quantity=qty,
+            price=Decimal(repr(price)),
+        )
+        self._pending.pop(t, None)
         await self._sync_tracking_locked(t, s)
         try:
             portfolio = await asyncio.to_thread(get_portfolio, self._db_path, self._cache)
@@ -168,6 +178,43 @@ class TradeService:
             if price is not None or loop.time() >= deadline:
                 return price
             await asyncio.sleep(0.05)
+
+    async def _on_no_price_locked(self, ticker: str) -> None:
+        """Decide whether a ticker that timed out without a quote stays tracked.
+
+        Trade-off (GR-02): Massive prices a new ticker only on its next rate-limited poll
+        (>= 12s after the previous one), so untracking on every timeout would make each
+        retry re-add the ticker and time out again. We therefore keep it tracked for
+        ``orphan_ttl`` seconds so a retry can fill, and ``sweep_orphans_locked`` drops it
+        afterwards unless it is held or watched. If the source already reports the
+        symbol as unpriced (Massive polled it and got no data), it is likely invalid and
+        is dropped at once.
+        """
+        if ticker not in self._pending:
+            return
+        unpriced = getattr(self._source, "unpriced_tickers", None) or ()
+        if ticker in unpriced:
+            self._pending.pop(ticker, None)
+            await self._untrack_if_orphan_locked(ticker)
+
+    async def _release_pending(self, ticker: str) -> None:
+        """Untrack a trade-initiated ticker after a failed buy. Never raises."""
+        try:
+            async with self._lock:
+                self._pending.pop(ticker, None)
+                await self._untrack_if_orphan_locked(ticker)
+        except BaseException:
+            # Cancelled again or lock unavailable: the sweep will retry via _pending.
+            logger.warning("Deferred orphan cleanup for %s to the periodic sweep", ticker)
+
+    async def sweep_orphans_locked(self) -> None:
+        """Drop trade-initiated tickers older than ``orphan_ttl`` that are neither held
+        nor watched. Caller must hold the shared lock; called by the snapshot loop."""
+        now = asyncio.get_running_loop().time()
+        for ticker, since in list(self._pending.items()):
+            if now - since >= self.orphan_ttl:
+                self._pending.pop(ticker, None)
+                await self._untrack_if_orphan_locked(ticker)
 
     async def _untrack_if_orphan_locked(self, ticker: str) -> None:
         """Stop tracking a ticker unless it is held or watched. Never raises."""

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import sqlite3
 from decimal import Decimal
 
 import pytest
@@ -228,3 +229,88 @@ async def test_price_changed_during_wait_fills_at_latest(tmp_path):
     svc._await_price = wait_then_hold
     res = await svc.execute("PYPL", "buy", 1)
     assert res["trade"]["price"] == 30.0
+
+
+# --- GR-02: orphan ticker cleanup -------------------------------------------------------
+
+
+async def test_no_price_orphan_swept_after_ttl(tmp_path):
+    path, source, svc = _svc(tmp_path)
+    with pytest.raises(TradeError):
+        await svc.execute("ZZZZ", "buy", 1)
+    async with svc._lock:
+        await svc.sweep_orphans_locked()
+    assert source.removed == []  # still inside orphan_ttl: a retry can fill
+    svc.orphan_ttl = 0.0
+    async with svc._lock:
+        await svc.sweep_orphans_locked()
+    assert source.removed == ["ZZZZ"]
+    assert svc._pending == {}
+
+
+async def test_sweep_keeps_watched_ticker(tmp_path):
+    path, source, svc = _svc(tmp_path)
+    with pytest.raises(TradeError):
+        await svc.execute("ZZZZ", "buy", 1)
+    repository.add_watchlist_ticker(path, "ZZZZ")
+    svc.orphan_ttl = 0.0
+    async with svc._lock:
+        await svc.sweep_orphans_locked()
+    assert source.removed == []
+    assert svc._pending == {}
+
+
+class UnpricedSource(StubSource):
+    unpriced_tickers = {"ZZZZ"}
+
+
+async def test_no_price_known_unpriced_dropped_immediately(tmp_path):
+    path = tmp_path / "finally.db"
+    init_db(path)
+    source = UnpricedSource()
+    svc = TradeService(path, PriceCache(), source, asyncio.Lock(), price_wait=0.05)
+    with pytest.raises(TradeError) as e:
+        await svc.execute("ZZZZ", "buy", 1)
+    assert e.value.code == "no_price"
+    assert source.removed == ["ZZZZ"]
+    assert svc._pending == {}
+
+
+async def test_non_trade_error_untracks_orphan(tmp_path, monkeypatch):
+    _, source, svc = _svc(tmp_path, delay=0.0)
+
+    def busy(*_a, **_k):
+        raise sqlite3.OperationalError("database is locked")
+
+    monkeypatch.setattr(repository, "apply_trade", busy)
+    with pytest.raises(sqlite3.OperationalError):
+        await svc.execute("PYPL", "buy", 1)
+    assert source.removed == ["PYPL"]
+    assert svc._pending == {}
+
+
+async def test_cancelled_buy_untracks_orphan(tmp_path):
+    _, source, svc = _svc(tmp_path, delay=10.0, wait=5.0)
+    task = asyncio.create_task(svc.execute("PYPL", "buy", 1))
+    await asyncio.sleep(0.1)
+    assert source.added == ["PYPL"]
+    task.cancel()
+    with pytest.raises(asyncio.CancelledError):
+        await task
+    assert source.removed == ["PYPL"]
+    assert svc._pending == {}
+
+
+async def test_retry_after_timeout_fills_and_clears_pending(tmp_path):
+    path, source, svc = _svc(tmp_path)
+    with pytest.raises(TradeError):
+        await svc.execute("ZZZZ", "buy", 1)
+    assert "ZZZZ" in svc._pending
+    svc._cache.update("ZZZZ", 10.0)  # the next poll priced it
+    res = await svc.execute("ZZZZ", "buy", 1)
+    assert res["trade"]["price"] == 10.0
+    assert svc._pending == {}
+    svc.orphan_ttl = 0.0
+    async with svc._lock:
+        await svc.sweep_orphans_locked()
+    assert source.removed == []

@@ -192,3 +192,10 @@ def test_untracked_buy_via_simulator(make_app):
         assert "PYPL" in app.state.source.get_tickers()
         tickers = [w["ticker"] for w in c.get("/api/watchlist").json()]
         assert "PYPL" not in tickers
+
+
+def test_orphan_sweep_wired_into_snapshot_loop(make_app):
+    """GR-02: the periodic snapshot loop runs the trade service's orphan sweep."""
+    app = make_app(source=StubSource())
+    hooks = app.state.snapshot_service._maintenance
+    assert app.state.trade_service.sweep_orphans_locked in hooks

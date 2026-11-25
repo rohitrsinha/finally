@@ -118,3 +118,22 @@ def test_downsample_keeps_first_last_and_bounds():
     assert len(out) <= 101
     times = [r.time for r in out]
     assert times == sorted(set(times))
+
+
+async def test_run_invokes_maintenance_under_lock(parts):
+    _, _, lock, svc = parts
+    seen: list[bool] = []
+
+    async def hook() -> None:
+        seen.append(lock.locked())
+        if len(seen) == 1:
+            raise RuntimeError("hook failed")  # must not stop the loop
+
+    svc.add_maintenance(hook)
+    task = asyncio.create_task(svc.run())
+    await asyncio.sleep(0.05)
+    task.cancel()
+    with pytest.raises(asyncio.CancelledError):
+        await task
+    assert len(seen) >= 2
+    assert all(seen)

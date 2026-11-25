@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 import logging
 import math
+from collections.abc import Awaitable, Callable
 from pathlib import Path
 
 from app.db import repository
@@ -30,6 +31,23 @@ class SnapshotService:
         self._cache = cache
         self._lock = lock
         self._interval = interval
+        # Callables run under the shared lock after each periodic snapshot (e.g. the
+        # trade service's orphan-ticker sweep, GR-02).
+        self._maintenance: list[Callable[[], Awaitable[None]]] = []
+
+    def add_maintenance(self, hook: Callable[[], Awaitable[None]]) -> None:
+        """Register ``hook`` to run under the shared lock on every periodic tick."""
+        self._maintenance.append(hook)
+
+    async def _run_maintenance(self) -> None:
+        if not self._maintenance:
+            return
+        async with self._lock:
+            for hook in self._maintenance:
+                try:
+                    await hook()
+                except Exception:
+                    logger.exception("Snapshot-loop maintenance hook failed")
 
     async def record(self) -> bool:
         async with self._lock:
@@ -61,6 +79,7 @@ class SnapshotService:
                 raise
             except Exception:
                 logger.exception("Portfolio snapshot failed; will retry")
+            await self._run_maintenance()
             await asyncio.sleep(self._interval)
 
 
