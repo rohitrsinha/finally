@@ -1,7 +1,7 @@
 """Strict response schema sent to the model as ``response_format``.
 
-Cerebras strict mode forbids Optional, defaults and Field constraints, so these
-models stay minimal. Tolerance for sloppy output lives in ``parse.py``.
+OpenAI strict json_schema mode requires every field to be required with no defaults,
+so the models avoid Optional, defaults and Field constraints and stay minimal. Tolerance for sloppy output lives in ``parse.py``.
 """
 
 from __future__ import annotations

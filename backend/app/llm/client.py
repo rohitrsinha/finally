@@ -1,4 +1,4 @@
-"""LLM client boundary: real LiteLLM -> OpenRouter -> Cerebras adapter and factory.
+"""LLM client boundary: real LiteLLM -> OpenAI adapter and factory.
 
 The chat service only talks to ``LLMClient.complete(messages) -> str``. litellm is
 imported lazily (off the event loop) and never in mock mode.
@@ -17,8 +17,8 @@ from .schema import ChatReply
 
 logger = logging.getLogger(__name__)
 
-MODEL = "openrouter/openai/gpt-oss-120b"
-_PLACEHOLDER_KEY = "your-openrouter-api-key-here"
+MODEL = "openai/gpt-4.1-mini"
+_PLACEHOLDER_KEY = "your-openai-api-key-here"
 _REJECT_CLASS_NAMES = {"BadRequestError", "UnsupportedParamsError"}
 
 
@@ -70,25 +70,23 @@ class LLMConfig:
     mock: bool
     api_key: str | None
     use_response_format: bool
-    require_parameters: bool
     timeout: float = 25.0
 
     @classmethod
     def from_env(cls) -> LLMConfig:
-        """Build config from LLM_MOCK, OPENROUTER_API_KEY and optional tuning vars."""
+        """Build config from LLM_MOCK, OPENAI_API_KEY and optional tuning vars."""
         mock = os.environ.get("LLM_MOCK", "").strip().lower() in {"true", "1", "yes"}
-        key = (os.environ.get("OPENROUTER_API_KEY") or "").strip()
+        key = (os.environ.get("OPENAI_API_KEY") or "").strip()
         api_key = None if not key or key == _PLACEHOLDER_KEY else key
         return cls(
             mock=mock,
             api_key=api_key,
             use_response_format=_bool_env("LLM_USE_RESPONSE_FORMAT", True),
-            require_parameters=_bool_env("LLM_REQUIRE_PARAMETERS", False),
         )
 
 
 class LiteLLMClient(LLMClient):
-    """Real adapter following the cerebras-inference skill call shape."""
+    """Real adapter calling OpenAI gpt-4.1-mini via LiteLLM (see the cerebras-inference skill, now OpenAI-based)."""
 
     def __init__(self, config: LLMConfig) -> None:
         self._config = config
@@ -114,14 +112,9 @@ class LiteLLMClient(LLMClient):
             logger.warning("LLM warm-up failed: %s", type(exc).__name__)
 
     def _kwargs(self, messages: list[dict[str, str]], timeout: float, with_format: bool) -> dict:
-        provider: dict[str, object] = {"order": ["cerebras"]}
-        if self._config.require_parameters:
-            provider["require_parameters"] = True
         kwargs: dict[str, object] = {
             "model": MODEL,
             "messages": messages,
-            "reasoning_effort": "low",
-            "extra_body": {"provider": provider},
             "timeout": timeout,
             "num_retries": 0,
             "api_key": self._config.api_key,

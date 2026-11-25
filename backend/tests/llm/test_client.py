@@ -12,7 +12,7 @@ import pytest
 from app.llm import ChatReply, LiteLLMClient, LLMConfig, LLMUnavailable, create_llm_client
 from app.llm.mock import MockLLMClient
 
-SECRET = "sk-or-secret-123"
+SECRET = "sk-secret-123"
 
 
 class BadRequestError(Exception):
@@ -50,7 +50,6 @@ def _cfg(**kw):
         "mock": False,
         "api_key": SECRET,
         "use_response_format": True,
-        "require_parameters": False,
     }
     base.update(kw)
     return LLMConfig(**base)
@@ -58,18 +57,13 @@ def _cfg(**kw):
 
 @pytest.fixture(autouse=True)
 def _clean_env(monkeypatch):
-    for n in ("LLM_MOCK", "OPENROUTER_API_KEY", "LLM_USE_RESPONSE_FORMAT", "LLM_REQUIRE_PARAMETERS"):
+    for n in ("LLM_MOCK", "OPENAI_API_KEY", "OPENROUTER_API_KEY", "LLM_USE_RESPONSE_FORMAT"):
         monkeypatch.delenv(n, raising=False)
 
 
 def test_from_env_defaults():
     c = LLMConfig.from_env()
-    assert (c.mock, c.api_key, c.use_response_format, c.require_parameters) == (
-        False,
-        None,
-        True,
-        False,
-    )
+    assert (c.mock, c.api_key, c.use_response_format) == (False, None, True)
 
 
 @pytest.mark.parametrize("v", ["true", "TRUE", "1", "Yes"])
@@ -78,17 +72,21 @@ def test_mock_values(monkeypatch, v):
     assert LLMConfig.from_env().mock is True
 
 
-@pytest.mark.parametrize("v", ["", "   ", "your-openrouter-api-key-here"])
+@pytest.mark.parametrize("v", ["", "   ", "your-openai-api-key-here"])
 def test_blank_key(monkeypatch, v):
-    monkeypatch.setenv("OPENROUTER_API_KEY", v)
+    monkeypatch.setenv("OPENAI_API_KEY", v)
+    assert LLMConfig.from_env().api_key is None
+
+
+def test_no_openrouter_fallback(monkeypatch):
+    monkeypatch.setenv("OPENROUTER_API_KEY", SECRET)
     assert LLMConfig.from_env().api_key is None
 
 
 def test_flags(monkeypatch, caplog):
     monkeypatch.setenv("LLM_USE_RESPONSE_FORMAT", "no")
-    monkeypatch.setenv("LLM_REQUIRE_PARAMETERS", "true")
     c = LLMConfig.from_env()
-    assert c.use_response_format is False and c.require_parameters is True
+    assert c.use_response_format is False
     monkeypatch.setenv("LLM_USE_RESPONSE_FORMAT", "maybe")
     with caplog.at_level(logging.WARNING):
         assert LLMConfig.from_env().use_response_format is True
@@ -109,9 +107,8 @@ async def test_call_shape(monkeypatch):
     out = await LiteLLMClient(_cfg()).complete([{"role": "user", "content": "x"}])
     assert out == "hello"
     kw = mod.calls[0]
-    assert kw["model"] == "openrouter/openai/gpt-oss-120b"
-    assert kw["reasoning_effort"] == "low"
-    assert kw["extra_body"] == {"provider": {"order": ["cerebras"]}}
+    assert kw["model"] == "openai/gpt-4.1-mini"
+    assert "reasoning_effort" not in kw and "extra_body" not in kw
     assert kw["response_format"] is ChatReply
     assert kw["num_retries"] == 0 and kw["timeout"] == 25.0 and kw["api_key"] == SECRET
 
@@ -121,10 +118,9 @@ async def test_options(monkeypatch):
         return _resp("hello")
 
     mod = _install(monkeypatch, ok)
-    c = LiteLLMClient(_cfg(use_response_format=False, require_parameters=True))
+    c = LiteLLMClient(_cfg(use_response_format=False))
     await c.complete([])
     assert "response_format" not in mod.calls[0]
-    assert mod.calls[0]["extra_body"]["provider"]["require_parameters"] is True
 
 
 @pytest.mark.parametrize("exc", [Timeout("t"), APIConnectionError("c")])

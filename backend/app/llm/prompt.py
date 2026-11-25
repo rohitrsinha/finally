@@ -4,7 +4,7 @@ from __future__ import annotations
 
 ERROR_COPY: dict[str, str] = {
     "not_configured": (
-        "The AI service isn't configured. Set OPENROUTER_API_KEY, or run with LLM_MOCK=true."
+        "The AI service isn't configured. Set OPENAI_API_KEY, or run with LLM_MOCK=true."
     ),
     "llm_error": "FinAlly couldn't get an answer from the AI service. Try again in a moment.",
     "malformed_output": "I couldn't process that response. Try again, or rephrase your request.",
