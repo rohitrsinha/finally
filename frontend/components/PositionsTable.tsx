@@ -22,7 +22,7 @@ const SIGN_CLASS = {
 
 const GRID =
   "[grid-template-columns:minmax(64px,1fr)_72px_84px_84px_100px_100px_76px]";
-const CELL = "num text-right text-[11px] min-[1280px]:text-[13px]";
+const CELL = "num text-right text-[11px] min-[1600px]:text-[13px]";
 const FILL_TINT = "rgba(32,157,215,0.28)";
 const HIGHLIGHT_MS = 1000;
 const FRESH_FILL_MS = 1500;
