@@ -1,20 +1,14 @@
 ---
-status: testing
+status: complete
 phase: 03-ai-chat-copilot
 source: [03-01-SUMMARY.md, 03-02-SUMMARY.md, 03-03-SUMMARY.md, 03-04-SUMMARY.md, 03-05-SUMMARY.md, 03-06-SUMMARY.md, 03-07-SUMMARY.md, 03-08-SUMMARY.md, 03-09-SUMMARY.md, 03-10-SUMMARY.md, 03-11-SUMMARY.md, 03-12-SUMMARY.md, 03-13-SUMMARY.md, 03-14-SUMMARY.md, 03-15-SUMMARY.md, 03-16-SUMMARY.md, 03-17-SUMMARY.md, 03-18-SUMMARY.md, 03-REVIEW-FIX.md]
 started: 2026-11-25T23:55:00Z
-updated: 2026-11-26T00:40:00Z
+updated: 2026-11-26T01:00:00Z
 ---
 
 ## Current Test
 
-number: 10
-name: Real AI chat round trip (OpenAI)
-expected: |
-  With OPENAI_API_KEY set and LLM_MOCK unset, ask "How is my portfolio doing?" and then "buy 2 NVDA".
-  Both get a reply in a few seconds. The second shows a green "Bought 2 NVDA @ $…" row inline,
-  and NVDA appears in positions and the cash in the header drops.
-awaiting: user response
+[testing complete]
 
 ## Tests
 
@@ -67,26 +61,26 @@ auto: status=live, pageerrors=[]
 
 ### 10. Real AI chat round trip (OpenAI)
 expected: With OPENAI_API_KEY set and LLM_MOCK unset, "How is my portfolio doing?" and then "buy 2 NVDA" both get a reply in a few seconds. The second shows a green "Bought 2 NVDA @ $…" row inline, NVDA appears in positions and cash drops.
-result: [pending]
+result: pass
 
 ### 11. Lists in AI replies (WR-06)
 expected: Ask the real AI "Give me 3 numbered steps to reduce my portfolio risk, with a blank line between each step". The steps render as one numbered list (1, 2, 3), not three separate lists that each start at 1.
-result: [pending]
+result: pass
 
 ### 12. Many tabs stay LIVE
 expected: Open FinAlly in 7 or more tabs of your normal browser and switch between them. Every tab you look at shows LIVE within a second or two, with prices ticking.
-result: [pending]
+result: pass
 
 ### 13. Chat panel look and feel
 expected: The chat panel looks like part of the terminal: your bubbles on the right, FinAlly on the left with action rows, loading indicator while waiting, collapse/expand smooth, and nothing feels janky while prices stream.
-result: [pending]
+result: pass
 
 ## Summary
 
 total: 13
-passed: 9
+passed: 13
 issues: 0
-pending: 4
+pending: 0
 skipped: 0
 blocked: 0
 
