@@ -250,3 +250,11 @@ async def test_state_read_failure_keeps_earlier_results(parts, monkeypatch):
     assert res[1]["status"] == "failed" and res[1]["code"] == "state_unavailable"
     assert res[1]["reason"]
     assert [p.ticker for p in repository.list_positions(path)] == ["AAPL"]
+
+
+async def test_padded_side_executes_directly(parts):
+    """WR-05: a side the planner accepts must not fail with invalid_side when executed."""
+    path, _, _, ex = parts
+    res = await _run(ex, [_t("AAPL", "buy ", 2), _t("AAPL", " Sell", 1)])
+    assert [r["status"] for r in res] == ["ok", "ok"]
+    assert repository.list_positions(path)[0].quantity == 1.0

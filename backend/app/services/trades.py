@@ -74,7 +74,9 @@ class TradeService:
             t = normalize_ticker(ticker)
         except ValueError:
             raise TradeError("invalid_ticker", "Invalid ticker") from None
-        s = side.lower() if isinstance(side, str) else side
+        # Same normalisation as the chat planner (action_plan._plan_one), so a side like
+        # "buy " is valid on every path rather than only on the confirmation path.
+        s = side.strip().lower() if isinstance(side, str) else side
         if s not in ("buy", "sell"):
             raise TradeError("invalid_side", "Side must be buy or sell")
         qty = parse_quantity(quantity)

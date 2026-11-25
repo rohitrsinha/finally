@@ -111,6 +111,13 @@ async def test_error_codes(parts):
     assert e.value.code == "invalid_side"
 
 
+async def test_side_is_stripped_like_the_planner(parts):
+    """WR-05: planner and executor must agree on padded/mixed-case sides."""
+    _, _, _, svc = parts
+    assert (await svc.execute("AAPL", " Buy ", 2))["trade"]["side"] == "buy"
+    assert (await svc.execute("AAPL", "sell ", 1))["trade"]["side"] == "sell"
+
+
 async def test_post_commit_portfolio_failure_is_best_effort(parts, monkeypatch):
     path, _, _, svc = parts
 
