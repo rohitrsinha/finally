@@ -78,11 +78,11 @@
 
 ### Packaging & Scripts
 
-- [ ] **OPS-01**: A multi-stage Dockerfile (Node 22 build stage → Python 3.12 + uv) produces a single image that serves the full app on port 8000
-- [ ] **OPS-02**: `docker run -v finally-data:/app/db -p 8000:8000 --env-file .env finally` starts the app with persistent data; optional `docker-compose.yml` wraps it
+- [x] **OPS-01**: A multi-stage Dockerfile (Node 22 build stage → Python 3.12 + uv) produces a single image that serves the full app on port 8000
+- [x] **OPS-02**: `docker run -v finally-data:/app/db -p 8000:8000 --env-file .env finally` starts the app with persistent data; optional `docker-compose.yml` wraps it
 - [ ] **OPS-03**: `scripts/start_mac.sh` / `stop_mac.sh` build-if-needed, run/stop the container idempotently, print the URL, and keep the volume on stop
 - [ ] **OPS-04**: `scripts/start_windows.ps1` / `stop_windows.ps1` provide the same behavior on Windows PowerShell
-- [ ] **OPS-05**: `.env.example` documents `OPENAI_API_KEY`, `MASSIVE_API_KEY`, `LLM_MOCK`; the app uses the simulator when `MASSIVE_API_KEY` is empty
+- [x] **OPS-05**: `.env.example` documents `OPENAI_API_KEY`, `MASSIVE_API_KEY`, `LLM_MOCK`; the app uses the simulator when `MASSIVE_API_KEY` is empty
 
 ### Testing
 
@@ -189,11 +189,11 @@ Which phases cover which requirements. Updated during roadmap creation.
 | AIUI-04 | Phase 3 | Complete |
 | TEST-01 | Phase 3 | Complete |
 | TEST-02 | Phase 3 | Complete |
-| OPS-01 | Phase 4 | Pending |
-| OPS-02 | Phase 4 | Pending |
+| OPS-01 | Phase 4 | Complete |
+| OPS-02 | Phase 4 | Complete |
 | OPS-03 | Phase 4 | Pending |
 | OPS-04 | Phase 4 | Pending |
-| OPS-05 | Phase 4 | Pending |
+| OPS-05 | Phase 4 | Complete |
 | TEST-03 | Phase 4 | Pending |
 
 **Coverage:**

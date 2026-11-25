@@ -172,7 +172,7 @@ Plans:
 Plans:
 **Wave 1**
 
-- [ ] 04-01-PLAN.md — Self-hosted fonts (OPS-01 build blocker), final Dockerfile with HEALTHCHECK, .dockerignore, optional docker-compose.yml, scratch-volume persistence proof (OPS-01, OPS-02, OPS-05)
+- [x] 04-01-PLAN.md — Self-hosted fonts (OPS-01 build blocker), final Dockerfile with HEALTHCHECK, .dockerignore, optional docker-compose.yml, scratch-volume persistence proof (OPS-01, OPS-02, OPS-05)
 
 **Wave 2** *(blocked on Wave 1 completion)*
 
@@ -194,4 +194,4 @@ Plans:
 | 1. Live Streaming Terminal | 9/9 | Complete    | 2026-11-24 |
 | 2. Trading & Portfolio | 10/10 | Complete    | 2026-11-25 |
 | 3. AI Chat Copilot | 18/18 | Complete   | 2026-11-25 |
-| 4. Packaging & E2E | 0/5 | Not started | - |
+| 4. Packaging & E2E | 1/5 | In Progress|  |
