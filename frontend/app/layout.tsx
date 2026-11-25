@@ -1,16 +1,20 @@
 import type { Metadata } from "next";
-import { Inter, JetBrains_Mono } from "next/font/google";
+import localFont from "next/font/local";
 import "./globals.css";
 
-const inter = Inter({
-  subsets: ["latin"],
-  weight: ["400", "600"],
+const inter = localFont({
+  src: "./fonts/Inter-latin-wght.woff2",
+  weight: "400 600",
+  style: "normal",
+  display: "swap",
   variable: "--font-inter",
 });
 
-const jetbrains = JetBrains_Mono({
-  subsets: ["latin"],
-  weight: ["400", "600"],
+const jetbrains = localFont({
+  src: "./fonts/JetBrainsMono-latin-wght.woff2",
+  weight: "400 600",
+  style: "normal",
+  display: "swap",
   variable: "--font-jetbrains",
 });
 
