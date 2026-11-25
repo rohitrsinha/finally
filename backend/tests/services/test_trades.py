@@ -108,3 +108,18 @@ async def test_error_codes(parts):
     with pytest.raises(TradeError) as e:
         await svc.execute("AAPL", "hold", 1)
     assert e.value.code == "invalid_side"
+
+
+async def test_post_commit_portfolio_failure_is_best_effort(parts, monkeypatch):
+    path, _, _, svc = parts
+
+    def boom(*_a, **_k):
+        raise RuntimeError("read failed")
+
+    monkeypatch.setattr("app.services.trades.get_portfolio", boom)
+    result = await svc.execute("AAPL", "buy", 1)
+    assert result["trade"]["ticker"] == "AAPL"
+    assert result["portfolio"] is None
+    assert repository.get_cash_balance(path) == 9900.0
+    with connect(path) as conn:
+        assert conn.execute("SELECT COUNT(*) AS n FROM trades").fetchone()["n"] == 1

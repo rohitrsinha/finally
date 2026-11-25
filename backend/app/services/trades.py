@@ -54,6 +54,12 @@ class TradeService:
         self._lock = lock
 
     async def execute(self, ticker: object, side: object, quantity: object) -> dict:
+        """Execute a market order and return ``{"trade": ..., "portfolio": ...}``.
+
+        Once ``apply_trade`` commits, nothing after it can raise. ``portfolio`` may be
+        None if the post-trade read failed; callers (the frontend, the Phase 3 chat)
+        must refetch the portfolio in that case rather than retry the trade.
+        """
         try:
             t = normalize_ticker(ticker)
         except ValueError:
@@ -75,7 +81,13 @@ class TradeService:
                 price=Decimal(repr(price)),
             )
             await self._sync_tracking_locked(t, s)
-            portfolio = await asyncio.to_thread(get_portfolio, self._db_path, self._cache)
+            try:
+                portfolio = await asyncio.to_thread(get_portfolio, self._db_path, self._cache)
+            except Exception:
+                logger.exception(
+                    "Post-trade portfolio read failed; trade %s is committed", trade["id"]
+                )
+                portfolio = None
             if self._snapshots is not None:
                 try:
                     await self._snapshots._record_locked()

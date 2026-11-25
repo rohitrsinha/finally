@@ -167,3 +167,17 @@ def test_tracked_set_sync(make_app):
         _trade(c, ticker="AAPL", quantity=1)
         _trade(c, ticker="AAPL", side="sell", quantity=1)
         assert "AAPL" not in source.removed
+
+
+def test_post_commit_portfolio_failure_returns_200(app_client, monkeypatch):
+    app, c = app_client
+
+    def boom(*_a, **_k):
+        raise RuntimeError("read failed")
+
+    monkeypatch.setattr("app.services.trades.get_portfolio", boom)
+    r = _trade(c, quantity=1)
+    assert r.status_code == 200
+    body = r.json()
+    assert body["portfolio"] is None
+    assert body["trade"]["ticker"] == "AAPL"
