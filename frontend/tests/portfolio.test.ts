@@ -5,6 +5,7 @@ import { apiJson, executeTrade } from "@/lib/api";
 import { resetStoreForTests, useTerminalStore } from "@/lib/store";
 import {
   applyTradeResult,
+  noteFills,
   submitTrade,
   liveTotalValue,
   loadPortfolio,
@@ -130,5 +131,33 @@ describe("held sync", () => {
     mocked.mockResolvedValue(mk(["AAPL"]));
     await loadPortfolio();
     expect(useTerminalStore.getState().held).toEqual(["AAPL"]);
+  });
+});
+
+describe("noteFills", () => {
+  it("sets tickers, last ticker/side, bumps seq once", () => {
+    noteFills([
+      { ticker: "NVDA", side: "buy" },
+      { ticker: "AAPL", side: "sell" },
+    ]);
+    const f = usePortfolioStore.getState().lastFill!;
+    expect(f.tickers).toEqual(["NVDA", "AAPL"]);
+    expect(f.ticker).toBe("AAPL");
+    expect(f.side).toBe("sell");
+    expect(f.seq).toBe(1);
+    expect(Date.now() - f.at).toBeLessThan(1000);
+    noteFills([{ ticker: "X", side: "buy" }]);
+    expect(usePortfolioStore.getState().lastFill!.seq).toBe(2);
+  });
+  it("is a no-op for an empty array", () => {
+    noteFills([]);
+    expect(usePortfolioStore.getState().lastFill).toBeNull();
+  });
+  it("de-duplicates tickers", () => {
+    noteFills([
+      { ticker: "AAPL", side: "buy" },
+      { ticker: "AAPL", side: "buy" },
+    ]);
+    expect(usePortfolioStore.getState().lastFill!.tickers).toEqual(["AAPL"]);
   });
 });

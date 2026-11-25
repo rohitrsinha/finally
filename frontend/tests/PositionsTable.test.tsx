@@ -10,6 +10,7 @@ vi.mock("@/lib/valuation", async (orig) => {
 import { apiJson } from "@/lib/api";
 import { PositionsPanel } from "@/components/PositionsPanel";
 import {
+  noteFills,
   resetPortfolioForTests,
   usePortfolioStore,
   type Portfolio,
@@ -142,6 +143,22 @@ describe("PositionsTable", () => {
       vi.advanceTimersByTime(1000);
     });
     expect(screen.getByTestId("position-row-NVDA")).toHaveAttribute("data-highlight", "false");
+  });
+
+  it("highlights several rows from one multi-fill, not others", () => {
+    usePortfolioStore.setState({
+      portfolio: pf([pos("AAPL", 10, 100, 100), pos("MSFT", 5, 400, 400), pos("NVDA", 1, 50, 50)]),
+    });
+    render(<PositionsPanel />);
+    act(() =>
+      noteFills([
+        { ticker: "NVDA", side: "buy" },
+        { ticker: "AAPL", side: "sell" },
+      ]),
+    );
+    expect(screen.getByTestId("position-row-NVDA")).toHaveAttribute("data-highlight", "true");
+    expect(screen.getByTestId("position-row-AAPL")).toHaveAttribute("data-highlight", "true");
+    expect(screen.getByTestId("position-row-MSFT")).toHaveAttribute("data-highlight", "false");
   });
 
   it("does not highlight on an old fill", () => {

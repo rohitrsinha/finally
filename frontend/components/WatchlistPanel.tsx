@@ -6,8 +6,8 @@ import { EmptyState } from "@/components/EmptyState";
 import { Panel } from "@/components/Panel";
 import { Shimmer } from "@/components/Shimmer";
 import { WatchlistRow } from "@/components/WatchlistRow";
-import { fetchWatchlist } from "@/lib/api";
 import { useTerminalStore } from "@/lib/store";
+import { loadWatchlist } from "@/lib/watchlist";
 
 const COLS = "[grid-template-columns:1fr_80px_84px_72px_24px]";
 
@@ -16,10 +16,7 @@ export function WatchlistPanel() {
   const error = useTerminalStore((s) => s.watchlistError);
 
   const load = useCallback(() => {
-    const { setWatchlist, setWatchlistError } = useTerminalStore.getState();
-    fetchWatchlist()
-      .then((items) => setWatchlist(items))
-      .catch(() => setWatchlistError(true));
+    void loadWatchlist();
   }, []);
 
   useEffect(() => {

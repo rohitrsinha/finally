@@ -50,7 +50,9 @@ function PositionRowImpl({ position }: { position: Position }) {
   const selected = useTerminalStore((s) => s.selected === ticker);
   const stale = useTerminalStore((s) => s.stale);
   const fillSeq = usePortfolioStore((s) =>
-    s.lastFill?.ticker === ticker ? s.lastFill.seq : undefined,
+    s.lastFill && (s.lastFill.ticker === ticker || s.lastFill.tickers?.includes(ticker))
+      ? s.lastFill.seq
+      : undefined,
   );
   const [highlight, setHighlight] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
