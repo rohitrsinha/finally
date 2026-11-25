@@ -287,11 +287,14 @@ Client-side (pre-request) and backend `error.code` map to the same strings. `{TI
 | `invalid_ticker` | 400 / client | `Invalid ticker. Use 1-10 letters or digits.` (matches Phase 1 add-ticker copy) |
 | `invalid_side` | 400 | `Choose Buy or Sell and try again.` (should be unreachable from UI; defensive) |
 | `invalid_quantity` | 400 / client | `Enter a quantity of at least 0.0001, up to 4 decimal places.` |
-| `no_price` | 409 | `No live price for {TICKER} yet. Wait for a quote or check the symbol.` |
+| `trade_too_small` | 400 | `Trade value is under $0.01. Increase the quantity.` |
+| `no_price` | 409 | `No live price for {TICKER} yet. Try again in a few seconds, or check the symbol.` |
 | `insufficient_cash` | 409 | `Not enough cash to buy {qty} {TICKER}. Available: ${cash}.` (if backend does not return cash, fall back to `Not enough cash to buy {qty} {TICKER}. Reduce the quantity.`) |
 | `insufficient_shares` | 409 | `You hold {held} {TICKER}; can't sell {qty}.` (if held = none: `You don't hold any {TICKER} to sell.`; fallback without data: `Not enough shares of {TICKER} to sell. Reduce the quantity.`) |
 | `network` (fetch rejects / timeout / 5xx / unparseable body) | client | `Couldn't reach the server. Check your connection and try again.` |
 | unknown code | any | use backend `error.message` verbatim if present, else the `network` copy |
+
+Gap closure 02-10: no_price copy changed (WR-03); trade_too_small added (CR-01); 5xx/network failures refetch GET /api/portfolio (WR-01).
 
 Tone: terse, factual, no exclamation marks, no emoji. Messages never blame the user; the trade changed nothing and the line says so implicitly by staying red and preserving inputs.
 
