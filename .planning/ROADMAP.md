@@ -65,7 +65,7 @@ Plans:
   3. The positions table shows ticker, quantity, avg cost, current price, unrealized P&L, and % change, updating live with the price stream
   4. The heatmap shows positions sized by weight and colored green/red by P&L (with an empty state), and the P&L chart shows portfolio value over time from the $10,000 baseline, gaining a point after each trade and every 30 seconds
 
-**Plans**: 6 plans
+**Plans**: 10 plans (6 complete, 4 gap closure)
 Plans:
 **Wave 1**
 
@@ -81,6 +81,16 @@ Plans:
 **Wave 3** *(blocked on Wave 2 completion)*
 
 - [x] 02-06-PLAN.md — Phase gate (suites, build, live HTTP smoke) and human verification
+
+**Gap closure — Wave 1**
+
+- [ ] 02-07-PLAN.md — CR-01: minimum trade value ($0.01), rounding against the user, cost basis from charged total, 400 trade_too_small (PORT-01..03)
+- [ ] 02-08-PLAN.md — WR-01 post-commit best-effort response; WR-03 untracked-ticker buy starts tracking and awaits a first price (PORT-01, PORT-04, PORT-06)
+- [ ] 02-09-PLAN.md — WR-07: snapshots value unpriced holdings at avg cost instead of skipping (PORT-07, VIS-02)
+
+**Gap closure — Wave 2** *(blocked on gap Wave 1)*
+
+- [ ] 02-10-PLAN.md — Trade bar: trade_too_small copy, accurate no_price copy, portfolio refetch on 5xx/network/null; full phase gate + live smoke (UI-08, PORT-03, PORT-04, PORT-06)
 **UI hint**: yes
 
 ### Phase 3: AI Chat Copilot
