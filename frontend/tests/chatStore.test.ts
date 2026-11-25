@@ -3,8 +3,17 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 vi.mock("@/lib/api", () => ({ fetchChatHistory: vi.fn(), sendChat: vi.fn() }));
 vi.mock("@/lib/portfolio", () => ({ noteFills: vi.fn(), refreshPortfolio: vi.fn() }));
 vi.mock("@/lib/watchlist", () => ({ loadWatchlist: vi.fn() }));
-import { fetchChatHistory } from "@/lib/api";
-import { loadChatHistory, resetChatForTests, setDock, useChatStore } from "@/lib/chat";
+import { fetchChatHistory, sendChat } from "@/lib/api";
+import {
+  applyChatActions,
+  loadChatHistory,
+  NETWORK_ERROR_COPY,
+  resetChatForTests,
+  sendChatMessage,
+  setDock,
+  useChatStore,
+} from "@/lib/chat";
+import type { ChatAction, ChatReply } from "@/lib/chat";
 import { noteFills, refreshPortfolio } from "@/lib/portfolio";
 import { loadWatchlist } from "@/lib/watchlist";
 
@@ -67,5 +76,112 @@ describe("setDock", () => {
     useChatStore.setState({ unread: true });
     setDock({ open: true });
     expect(useChatStore.getState().unread).toBe(false);
+  });
+});
+
+function reply(over: Partial<ChatReply> = {}): ChatReply {
+  return { id: "a1", user_message_id: "u1", message: "done", actions: [], error: null, created_at: "t", ...over };
+}
+const trade = (ticker: string, side: "buy" | "sell", status: ChatAction["status"] = "ok"): ChatAction => ({
+  kind: "trade",
+  status,
+  ticker,
+  side,
+  quantity: 1,
+});
+
+describe("sendChatMessage", () => {
+  it("ignores blank input", async () => {
+    await sendChatMessage("  ");
+    expect(sendChat).not.toHaveBeenCalled();
+    expect(useChatStore.getState().messages).toEqual([]);
+  });
+  it("shows the user bubble immediately, ignores a second send, then appends reply", async () => {
+    let resolve!: (r: ChatReply) => void;
+    vi.mocked(sendChat).mockReturnValue(new Promise((r) => (resolve = r)));
+    const p = sendChatMessage("Buy 5 NVDA");
+    expect(useChatStore.getState().sending).toBe(true);
+    expect(useChatStore.getState().messages[0]).toMatchObject({ id: "local-1", restored: false });
+    await sendChatMessage("again");
+    expect(sendChat).toHaveBeenCalledTimes(1);
+    resolve(reply());
+    await p;
+    const s = useChatStore.getState();
+    expect(s.sending).toBe(false);
+    expect(s.messages.map((m) => m.id)).toEqual(["u1", "a1"]);
+    expect(s.messages[1]).toMatchObject({ content: "done", error: false });
+  });
+  it("refreshes once for ok trades only", async () => {
+    vi.mocked(sendChat).mockResolvedValue(
+      reply({ actions: [trade("NVDA", "buy"), trade("AAPL", "sell"), trade("TSLA", "buy", "failed")] }),
+    );
+    await sendChatMessage("go");
+    expect(noteFills).toHaveBeenCalledTimes(1);
+    expect(noteFills).toHaveBeenCalledWith([
+      { ticker: "NVDA", side: "buy" },
+      { ticker: "AAPL", side: "sell" },
+    ]);
+    expect(refreshPortfolio).toHaveBeenCalledTimes(1);
+    expect(loadWatchlist).not.toHaveBeenCalled();
+  });
+  it("reloads watchlist for an ok watchlist change", async () => {
+    vi.mocked(sendChat).mockResolvedValue(
+      reply({ actions: [{ kind: "watchlist", status: "ok", ticker: "PYPL", watchlist_action: "add" }] }),
+    );
+    await sendChatMessage("add");
+    expect(loadWatchlist).toHaveBeenCalledTimes(1);
+    expect(refreshPortfolio).not.toHaveBeenCalled();
+  });
+  it("refreshes nothing for proposed/failed/skipped rows", async () => {
+    vi.mocked(sendChat).mockResolvedValue(
+      reply({ actions: [trade("A", "buy", "proposed"), trade("B", "buy", "failed"), trade("C", "buy", "skipped")] }),
+    );
+    await sendChatMessage("x");
+    expect(noteFills).not.toHaveBeenCalled();
+    expect(refreshPortfolio).not.toHaveBeenCalled();
+    expect(loadWatchlist).not.toHaveBeenCalled();
+  });
+  it("marks llm_error replies as error without refresh", async () => {
+    vi.mocked(sendChat).mockResolvedValue(reply({ error: "llm_error", message: "Model unavailable" }));
+    await sendChatMessage("x");
+    const last = useChatStore.getState().messages.at(-1)!;
+    expect(last).toMatchObject({ error: true, content: "Model unavailable" });
+    expect(refreshPortfolio).not.toHaveBeenCalled();
+  });
+  it("shows network copy and silently refreshes on rejection", async () => {
+    vi.mocked(sendChat).mockRejectedValue(new TypeError("fail"));
+    await sendChatMessage("x");
+    const s = useChatStore.getState();
+    expect(s.messages.at(-1)).toMatchObject({ id: "local-err-1", content: NETWORK_ERROR_COPY, error: true });
+    expect(refreshPortfolio).toHaveBeenCalledTimes(1);
+    expect(loadWatchlist).toHaveBeenCalledTimes(1);
+    expect(s.sending).toBe(false);
+  });
+  it("aborts after 45s and shows the network error", async () => {
+    vi.useFakeTimers();
+    try {
+      vi.mocked(sendChat).mockImplementation(
+        (_m, signal) =>
+          new Promise((_res, rej) => signal!.addEventListener("abort", () => rej(new DOMException("a", "AbortError")))),
+      );
+      const p = sendChatMessage("x");
+      await vi.advanceTimersByTimeAsync(45000);
+      await p;
+      expect(useChatStore.getState().messages.at(-1)?.content).toBe(NETWORK_ERROR_COPY);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+  it("sets unread only while the dock is closed", async () => {
+    vi.mocked(sendChat).mockResolvedValue(reply());
+    await sendChatMessage("x");
+    expect(useChatStore.getState().unread).toBe(false);
+    setDock({ open: false });
+    await sendChatMessage("y");
+    expect(useChatStore.getState().unread).toBe(true);
+  });
+  it("applyChatActions skips null tickers", () => {
+    applyChatActions([{ kind: "trade", status: "ok", ticker: null, side: "buy" }]);
+    expect(noteFills).not.toHaveBeenCalled();
   });
 });
