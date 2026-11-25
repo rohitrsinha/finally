@@ -89,6 +89,22 @@ export const useChatStore = create<ChatState>(initialState);
 let localSeq = 0;
 let errSeq = 0;
 
+// WR-03: after an abort or network error the server may still be executing the turn's
+// actions (lock or price waits), so resync again later to pick up late commits.
+export const RESYNC_DELAYS_MS = [5000, 15000] as const;
+let resyncTimers: ReturnType<typeof setTimeout>[] = [];
+
+function resyncTerminal(): void {
+  void refreshPortfolio();
+  void loadWatchlist();
+}
+
+function scheduleResyncs(): void {
+  resyncTerminal();
+  for (const t of resyncTimers) clearTimeout(t);
+  resyncTimers = RESYNC_DELAYS_MS.map((ms) => setTimeout(resyncTerminal, ms));
+}
+
 // Idempotent: ChatPanel remounts on every dock expand, so only "idle"/"error" fetch.
 export async function loadChatHistory(): Promise<void> {
   const status = useChatStore.getState().historyStatus;
@@ -133,6 +149,8 @@ export function markChatRead(): void {
 export function resetChatForTests(): void {
   localSeq = 0;
   errSeq = 0;
+  for (const t of resyncTimers) clearTimeout(t);
+  resyncTimers = [];
   useChatStore.setState(initialState());
 }
 
@@ -199,9 +217,9 @@ export async function sendChatMessage(text: string): Promise<void> {
       ],
       unread: s.dockOpen ? s.unread : true,
     }));
-    // The request may have executed server-side; resync silently.
-    void refreshPortfolio();
-    void loadWatchlist();
+    // The request may have executed server-side (or still be executing); resync
+    // silently now and again after RESYNC_DELAYS_MS.
+    scheduleResyncs();
   } finally {
     clearTimeout(timer);
     useChatStore.setState({ sending: false });

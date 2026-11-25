@@ -8,6 +8,7 @@ import {
   applyChatActions,
   loadChatHistory,
   NETWORK_ERROR_COPY,
+  RESYNC_DELAYS_MS,
   resetChatForTests,
   sendChatMessage,
   setDock,
@@ -190,6 +191,24 @@ describe("sendChatMessage", () => {
       await vi.advanceTimersByTimeAsync(45000);
       await p;
       expect(useChatStore.getState().messages.at(-1)?.content).toBe(NETWORK_ERROR_COPY);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+  it("resyncs again after a delay to catch actions the server committed late (WR-03)", async () => {
+    vi.useFakeTimers();
+    try {
+      vi.mocked(sendChat).mockRejectedValue(new TypeError("fail"));
+      await sendChatMessage("x");
+      expect(refreshPortfolio).toHaveBeenCalledTimes(1);
+      await vi.advanceTimersByTimeAsync(RESYNC_DELAYS_MS[0]);
+      expect(refreshPortfolio).toHaveBeenCalledTimes(2);
+      expect(loadWatchlist).toHaveBeenCalledTimes(2);
+      await vi.advanceTimersByTimeAsync(RESYNC_DELAYS_MS[1] - RESYNC_DELAYS_MS[0]);
+      expect(refreshPortfolio).toHaveBeenCalledTimes(3);
+      expect(loadWatchlist).toHaveBeenCalledTimes(3);
+      await vi.advanceTimersByTimeAsync(60000);
+      expect(refreshPortfolio).toHaveBeenCalledTimes(3);
     } finally {
       vi.useRealTimers();
     }
