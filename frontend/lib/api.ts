@@ -1,5 +1,6 @@
 import type { TradeResult, TradeSide } from "@/lib/portfolio";
 import type { WatchlistItem } from "@/lib/store";
+import type { ChatMessageWire, ChatReply } from "@/lib/chat";
 
 export class ApiError extends Error {
   status: number;
@@ -55,6 +56,20 @@ export function executeTrade(body: {
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(body),
   });
+}
+
+export function sendChat(message: string, signal?: AbortSignal): Promise<ChatReply> {
+  return apiJson<ChatReply>("/api/chat", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ message }),
+    signal,
+  });
+}
+
+export async function fetchChatHistory(limit = 50): Promise<ChatMessageWire[]> {
+  const res = await apiJson<{ messages: ChatMessageWire[] }>(`/api/chat/history?limit=${limit}`);
+  return res.messages;
 }
 
 export function removeTicker(ticker: string): Promise<void> {
