@@ -23,12 +23,12 @@ FinAlly (Finance Ally) is a visually stunning, single-container AI trading works
 - ✓ Health endpoint `GET /api/health` — Phase 1
 - ✓ Watchlist CRUD (GET/POST/DELETE) kept in sync with the market source; tracked tickers = watchlist ∪ held positions; pending state for unpriced tickers — Phase 1
 - ✓ Live streaming terminal UI: dark terminal grid, price-cell flash, daily change %, SVG sparklines, connection indicator, main chart (Lightweight Charts v5), header cash/total value, add/remove watchlist — Phase 1
+- ✓ Portfolio: market-order trades (buy/sell, fractional, cash/share validation, sub-cent trades rejected, rounding against the user), positions with avg cost, unrealized P&L, total value; buying an off-watchlist ticker tracks and prices it — Phase 2
+- ✓ Portfolio snapshots at startup, every 30s and after each trade (unpriced holdings at avg cost); `GET /api/portfolio/history` — Phase 2
+- ✓ Trade bar, live positions table, squarified heatmap and P&L chart from the $10,000 baseline — Phase 2
 
 ### Active
 
-- [ ] 30s portfolio snapshot background task in the app lifespan (app shell itself validated in Phase 1)
-- [ ] Portfolio: market-order trade execution (buy/sell, fractional shares, cash/share validation), positions with avg cost, unrealized P&L, total value
-- [ ] Portfolio snapshots every 30s and after each trade; history endpoint for P&L chart
 - [ ] LLM chat: LiteLLM → OpenRouter `openrouter/openai/gpt-oss-120b` via Cerebras (cerebras-inference skill), structured output `{message, trades, watchlist_changes}`, auto-execution with validation errors reported back, history in `chat_messages`
 - [ ] `LLM_MOCK=true` deterministic mock responses for tests
 - [ ] Next.js TypeScript static-export frontend with Tailwind dark theme: watchlist with price flashes + sparklines + daily change %, main chart for selected ticker, portfolio heatmap (treemap), P&L chart, positions table, trade bar, collapsible AI chat panel with inline action confirmations, header with live total value / cash / connection status dot
@@ -97,4 +97,4 @@ This document evolves at phase transitions and milestone boundaries.
 4. Update Context with current state
 
 ---
-*Last updated: 2026-11-24 after Phase 1 (Live Streaming Terminal)*
+*Last updated: 2026-11-25 after Phase 2 (Trading & Portfolio)*
