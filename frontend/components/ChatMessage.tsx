@@ -24,15 +24,20 @@ function ChatMessageImpl({ message }: { message: ChatMessageModel }) {
       data-message-id={message.id}
       data-restored={message.restored ? "true" : "false"}
       data-error={message.error ? "true" : "false"}
-      className={`flex w-full flex-col ${isUser ? "items-end" : "items-start"}`}
+      data-align={isUser ? "end" : "start"}
+      className={`flex w-full ${isUser ? "justify-end" : "justify-start"}`}
     >
-      <div className="flex max-w-[88%] flex-col gap-1">
+      <div
+        className={`flex max-w-[88%] min-w-0 flex-col gap-1 ${
+          isUser ? "ml-auto items-end" : "mr-auto items-start"
+        }`}
+      >
         {!isUser && (
           <span className="text-[11px] font-semibold uppercase text-muted">FinAlly</span>
         )}
         <div
           data-testid="chat-message-text"
-          className={`px-2 py-1 text-[13px] leading-normal ${bubble} ${
+          className={`w-fit max-w-full px-2 py-1 text-[13px] leading-normal ${bubble} ${
             isUser ? "whitespace-pre-wrap [overflow-wrap:anywhere]" : "[overflow-wrap:anywhere]"
           }`}
         >
@@ -40,7 +45,7 @@ function ChatMessageImpl({ message }: { message: ChatMessageModel }) {
           {isUser ? message.content : rendered}
         </div>
         {!isUser && message.actions.length > 0 && (
-          <div className="flex flex-col gap-1">
+          <div className="flex w-full flex-col gap-1">
             {message.actions.map((a, i) => (
               <ChatActionRow key={i} action={a} />
             ))}
