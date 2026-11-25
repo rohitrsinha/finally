@@ -35,6 +35,7 @@ _CENT = Decimal("0.01")
 _TIMEOUT_REASON = "not run: the request ran out of time"
 _CAP_REASON = "not run: too many actions in one reply"
 _DEP_REASON = "not run: it depended on an earlier action that did not succeed"
+_STATE_REASON = "Not run: your account could not be read"
 
 
 @dataclass(frozen=True)
@@ -132,21 +133,10 @@ class ActionExecutor:
                 failed_prior.append(a)
                 statuses[a.index] = "skipped"
             else:
-                state = await self.read_state([a.ticker] if a.ticker else [])
-                prior = runtime_skip(a, state, failed_prior)
-                if prior is not None:
-                    row = _describe(a, "skipped")
-                    dep = _base_row(prior)
-                    dep["status"] = statuses.get(prior.index, "failed")
-                    dep.pop("price", None)
-                    row.update(code="skipped_dependency", reason=_DEP_REASON, depends_on=dep)
+                row = await self._run_one(a, failed_prior, statuses)
+                statuses[a.index] = row["status"]
+                if row["status"] != "ok":
                     failed_prior.append(a)
-                    statuses[a.index] = "skipped"
-                else:
-                    row = await self._execute(a, state)
-                    statuses[a.index] = row["status"]
-                    if row["status"] != "ok":
-                        failed_prior.append(a)
             if steps is not None and a.index in steps:
                 step, dep_step = steps[a.index]
                 row["step"] = step
@@ -157,6 +147,36 @@ class ActionExecutor:
             row.update(code="skipped_cap", reason=_CAP_REASON)
             results.append(row)
         return results
+
+    async def _run_one(
+        self,
+        a: PlannedAction,
+        failed_prior: list[PlannedAction],
+        statuses: dict[int, str],
+    ) -> dict:
+        """Read state, apply the D-12 runtime skip, then execute one action.
+
+        The state read sits inside this action's failure boundary: earlier actions may
+        already have committed, so an exception here (database locked, missing profile)
+        must yield a failed row rather than abort the turn and drop their results.
+        """
+        try:
+            state = await self.read_state([a.ticker] if a.ticker else [])
+        except Exception:
+            logger.exception("chat action state read failed")
+            row = _describe(a, "failed")
+            # The service was never called, so the outcome is known: nothing ran.
+            row.update(code="state_unavailable", reason=_STATE_REASON)
+            return row
+        prior = runtime_skip(a, state, failed_prior)
+        if prior is not None:
+            row = _describe(a, "skipped")
+            dep = _base_row(prior)
+            dep["status"] = statuses.get(prior.index, "failed")
+            dep.pop("price", None)
+            row.update(code="skipped_dependency", reason=_DEP_REASON, depends_on=dep)
+            return row
+        return await self._execute(a, state)
 
     async def _execute(self, a: PlannedAction, state: PlanState) -> dict:
         row = _describe(a, "failed")

@@ -229,3 +229,24 @@ async def test_no_portfolio_in_results(parts):
     _, _, _, ex = parts
     res = await _run(ex, [_t("AAPL", "buy", 1)])
     assert "portfolio" not in res[0]
+
+
+async def test_state_read_failure_keeps_earlier_results(parts, monkeypatch):
+    """WR-01: a read failure on action N must not drop the committed results of 1..N-1."""
+    path, _, _, ex = parts
+    plan = await ex.plan([_t("AAPL", "buy", 1), _t("NVDA", "buy", 2)], [])
+    real = ex.read_state
+    calls = {"n": 0}
+
+    async def flaky(extra=()):
+        calls["n"] += 1
+        if calls["n"] == 2:
+            raise sqlite3.OperationalError("database is locked")
+        return await real(extra)
+
+    monkeypatch.setattr(ex, "read_state", flaky)
+    res = await ex.run(plan.actions, plan.over_cap)
+    assert res[0]["status"] == "ok" and res[0]["ticker"] == "AAPL"
+    assert res[1]["status"] == "failed" and res[1]["code"] == "state_unavailable"
+    assert res[1]["reason"]
+    assert [p.ticker for p in repository.list_positions(path)] == ["AAPL"]
