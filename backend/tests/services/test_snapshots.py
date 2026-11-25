@@ -1,4 +1,6 @@
 import asyncio
+import logging
+from decimal import Decimal
 
 import pytest
 
@@ -26,15 +28,31 @@ async def test_record_fresh(parts):
     assert [r.total_value for r in repository.list_snapshots(p)] == [10000.0]
 
 
-async def test_record_skips_unpriced(parts):
+async def test_record_unpriced_uses_avg_cost(parts, caplog):
     p, cache, lock, svc = parts
     cache.update("AAPL", 100.0)
     await TradeService(p, cache, StubSource(), lock).execute("AAPL", "buy", 1)
     svc2 = SnapshotService(p, PriceCache(), lock)
-    assert await svc2.record() is False
-    assert repository.list_snapshots(p) == []
-    assert await svc.record() is True
+    with caplog.at_level(logging.WARNING):
+        assert await svc2.record() is True
     assert repository.list_snapshots(p)[0].total_value == 10000.0
+    assert any("AAPL" in r.getMessage() for r in caplog.records if r.levelname == "WARNING")
+
+
+async def test_post_trade_snapshot_with_unpriced_holding(parts, caplog):
+    p, cache, lock, svc = parts
+    repository.apply_trade(
+        p, ticker="MSFT", side="buy", quantity=Decimal("1"), price=Decimal("50")
+    )
+    cache.update("AAPL", 100.0)
+    before = len(repository.list_snapshots(p))
+    trades = TradeService(p, cache, StubSource(), lock, snapshots=svc)
+    with caplog.at_level(logging.WARNING):
+        await trades.execute("AAPL", "buy", 1)
+    rows = repository.list_snapshots(p)
+    assert len(rows) == before + 1
+    assert rows[-1].total_value == 10000.0
+    assert any("MSFT" in r.getMessage() for r in caplog.records if r.levelname == "WARNING")
 
 
 async def test_run_survives_errors_and_cancels(parts, monkeypatch):
