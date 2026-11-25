@@ -84,9 +84,9 @@ Plans:
 
 **Gap closure — Wave 1**
 
-- [ ] 02-07-PLAN.md — CR-01: minimum trade value ($0.01), rounding against the user, cost basis from charged total, 400 trade_too_small (PORT-01..03)
-- [ ] 02-08-PLAN.md — WR-01 post-commit best-effort response; WR-03 untracked-ticker buy starts tracking and awaits a first price (PORT-01, PORT-04, PORT-06)
-- [ ] 02-09-PLAN.md — WR-07: snapshots value unpriced holdings at avg cost instead of skipping (PORT-07, VIS-02)
+- [x] 02-07-PLAN.md — CR-01: minimum trade value ($0.01), rounding against the user, cost basis from charged total, 400 trade_too_small (PORT-01..03)
+- [x] 02-08-PLAN.md — WR-01 post-commit best-effort response; WR-03 untracked-ticker buy starts tracking and awaits a first price (PORT-01, PORT-04, PORT-06)
+- [x] 02-09-PLAN.md — WR-07: snapshots value unpriced holdings at avg cost instead of skipping (PORT-07, VIS-02)
 
 **Gap closure — Wave 2** *(blocked on gap Wave 1)*
 
@@ -130,6 +130,6 @@ Plans:
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
 | 1. Live Streaming Terminal | 9/9 | Complete    | 2026-11-24 |
-| 2. Trading & Portfolio | 6/6 | Complete   | 2026-11-24 |
+| 2. Trading & Portfolio | 9/10 | In Progress|  |
 | 3. AI Chat Copilot | 0/TBD | Not started | - |
 | 4. Packaging & E2E | 0/TBD | Not started | - |
