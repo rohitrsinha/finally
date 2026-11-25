@@ -45,14 +45,14 @@
 
 ### AI Chat (Backend)
 
-- [ ] **CHAT-01**: User can send a chat message (`POST /api/chat`) and receive a complete JSON response with the assistant message and the actions executed
+- [x] **CHAT-01**: User can send a chat message (`POST /api/chat`) and receive a complete JSON response with the assistant message and the actions executed
 - [x] **CHAT-02**: The LLM call uses LiteLLM → OpenAI `openai/gpt-4.1-mini` with structured output `{message, trades, watchlist_changes}`, with portfolio context (cash, positions + P&L, watchlist + live prices, total value) and recent history in the prompt
-- [ ] **CHAT-03**: Trades requested by the AI auto-execute through the same validation path as manual trades; each action's success or failure (with reason) is reported back individually
-- [ ] **CHAT-04**: Watchlist changes requested by the AI auto-execute and are reported back individually
-- [ ] **CHAT-05**: Malformed or invalid LLM output (bad JSON, null/invalid tickers, unknown sides) degrades gracefully to a user-visible message, never a 500
-- [ ] **CHAT-06**: User and assistant messages (with executed actions) are stored in `chat_messages`
-- [ ] **CHAT-07**: User can retrieve recent chat history (`GET /api/chat/history`) so the chat panel restores on page load
-- [ ] **CHAT-08**: With `LLM_MOCK=true`, chat returns deterministic mock responses (including a trade, a watchlist change, and a failure path) without calling OpenAI
+- [x] **CHAT-03**: Trades requested by the AI auto-execute through the same validation path as manual trades; each action's success or failure (with reason) is reported back individually
+- [x] **CHAT-04**: Watchlist changes requested by the AI auto-execute and are reported back individually
+- [x] **CHAT-05**: Malformed or invalid LLM output (bad JSON, null/invalid tickers, unknown sides) degrades gracefully to a user-visible message, never a 500
+- [x] **CHAT-06**: User and assistant messages (with executed actions) are stored in `chat_messages`
+- [x] **CHAT-07**: User can retrieve recent chat history (`GET /api/chat/history`) so the chat panel restores on page load
+- [x] **CHAT-08**: With `LLM_MOCK=true`, chat returns deterministic mock responses (including a trade, a watchlist change, and a failure path) without calling OpenAI
 
 ### Frontend — Terminal Core
 
@@ -71,10 +71,10 @@
 
 - [x] **VIS-01**: Portfolio heatmap (treemap) shows each position sized by portfolio weight and colored by P&L (green profit / red loss), with an empty state when no positions exist
 - [x] **VIS-02**: P&L chart shows total portfolio value over time from snapshots, with the $10,000 starting baseline
-- [ ] **AIUI-01**: Docked, collapsible AI chat panel with message input, scrolling history (restored on load), and a loading indicator while awaiting the response
-- [ ] **AIUI-02**: Trades and watchlist changes executed by the AI appear inline in the chat as confirmations (success and failure with reason)
-- [ ] **AIUI-03**: After a chat action or manual trade, portfolio, positions, watchlist, and visuals refresh without a page reload
-- [ ] **AIUI-04**: Chat panel offers clickable suggestion chips (e.g. "Analyze my portfolio", "Buy 5 NVDA") that send a prompt
+- [x] **AIUI-01**: Docked, collapsible AI chat panel with message input, scrolling history (restored on load), and a loading indicator while awaiting the response
+- [x] **AIUI-02**: Trades and watchlist changes executed by the AI appear inline in the chat as confirmations (success and failure with reason)
+- [x] **AIUI-03**: After a chat action or manual trade, portfolio, positions, watchlist, and visuals refresh without a page reload
+- [x] **AIUI-04**: Chat panel offers clickable suggestion chips (e.g. "Analyze my portfolio", "Buy 5 NVDA") that send a prompt
 
 ### Packaging & Scripts
 
@@ -86,8 +86,8 @@
 
 ### Testing
 
-- [ ] **TEST-01**: Backend unit tests cover trade execution and P&L math (including edge cases: overselling, insufficient cash, selling at a loss, full close), LLM output parsing/validation, and API route status codes and shapes
-- [ ] **TEST-02**: Frontend unit tests cover component rendering with mock data, flash triggering, watchlist CRUD, portfolio calculations, and chat rendering/loading state
+- [x] **TEST-01**: Backend unit tests cover trade execution and P&L math (including edge cases: overselling, insufficient cash, selling at a loss, full close), LLM output parsing/validation, and API route status codes and shapes
+- [x] **TEST-02**: Frontend unit tests cover component rendering with mock data, flash triggering, watchlist CRUD, portfolio calculations, and chat rendering/loading state
 - [ ] **TEST-03**: Playwright E2E suite in `test/` runs via `docker-compose.test.yml` with `LLM_MOCK=true` and covers: fresh start (10 tickers, $10k, streaming), watchlist add/remove, buy, sell, heatmap + P&L chart rendering, mocked AI chat trade shown inline, and SSE reconnection
 
 ## v2 Requirements
@@ -175,20 +175,20 @@ Which phases cover which requirements. Updated during roadmap creation.
 | UI-09 | Phase 2 | Complete |
 | VIS-01 | Phase 2 | Complete |
 | VIS-02 | Phase 2 | Complete |
-| CHAT-01 | Phase 3 | Pending |
+| CHAT-01 | Phase 3 | Complete |
 | CHAT-02 | Phase 3 | Complete |
-| CHAT-03 | Phase 3 | Pending |
-| CHAT-04 | Phase 3 | Pending |
-| CHAT-05 | Phase 3 | Pending |
-| CHAT-06 | Phase 3 | Pending |
-| CHAT-07 | Phase 3 | Pending |
-| CHAT-08 | Phase 3 | Pending |
-| AIUI-01 | Phase 3 | Pending |
-| AIUI-02 | Phase 3 | Pending |
-| AIUI-03 | Phase 3 | Pending |
-| AIUI-04 | Phase 3 | Pending |
-| TEST-01 | Phase 3 | Pending |
-| TEST-02 | Phase 3 | Pending |
+| CHAT-03 | Phase 3 | Complete |
+| CHAT-04 | Phase 3 | Complete |
+| CHAT-05 | Phase 3 | Complete |
+| CHAT-06 | Phase 3 | Complete |
+| CHAT-07 | Phase 3 | Complete |
+| CHAT-08 | Phase 3 | Complete |
+| AIUI-01 | Phase 3 | Complete |
+| AIUI-02 | Phase 3 | Complete |
+| AIUI-03 | Phase 3 | Complete |
+| AIUI-04 | Phase 3 | Complete |
+| TEST-01 | Phase 3 | Complete |
+| TEST-02 | Phase 3 | Complete |
 | OPS-01 | Phase 4 | Pending |
 | OPS-02 | Phase 4 | Pending |
 | OPS-03 | Phase 4 | Pending |
