@@ -88,7 +88,7 @@
 
 - [x] **TEST-01**: Backend unit tests cover trade execution and P&L math (including edge cases: overselling, insufficient cash, selling at a loss, full close), LLM output parsing/validation, and API route status codes and shapes
 - [x] **TEST-02**: Frontend unit tests cover component rendering with mock data, flash triggering, watchlist CRUD, portfolio calculations, and chat rendering/loading state
-- [ ] **TEST-03**: Playwright E2E suite in `test/` runs via `docker-compose.test.yml` with `LLM_MOCK=true` and covers: fresh start (10 tickers, $10k, streaming), watchlist add/remove, buy, sell, heatmap + P&L chart rendering, mocked AI chat trade shown inline, and SSE reconnection
+- [x] **TEST-03**: Playwright E2E suite in `test/` runs via `docker-compose.test.yml` with `LLM_MOCK=true` and covers: fresh start (10 tickers, $10k, streaming), watchlist add/remove, buy, sell, heatmap + P&L chart rendering, mocked AI chat trade shown inline, and SSE reconnection
 
 ## v2 Requirements
 
@@ -194,7 +194,7 @@ Which phases cover which requirements. Updated during roadmap creation.
 | OPS-03 | Phase 4 | Complete |
 | OPS-04 | Phase 4 | Complete |
 | OPS-05 | Phase 4 | Complete |
-| TEST-03 | Phase 4 | Pending |
+| TEST-03 | Phase 4 | Complete |
 
 **Coverage:**
 - v1 requirements: 53 total

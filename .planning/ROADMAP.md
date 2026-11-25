@@ -177,7 +177,7 @@ Plans:
 **Wave 2** *(blocked on Wave 1 completion)*
 
 - [x] 04-02-PLAN.md — start/stop scripts for macOS/Linux and Windows PowerShell per D-01..D-05, .gitattributes, branch and parity checks (OPS-03, OPS-04)
-- [ ] 04-03-PLAN.md — E2E harness (Playwright 1.65.1 pin, isolated secret-free test compose, run_e2e.sh) plus fresh-start, watchlist and trading specs (TEST-03)
+- [x] 04-03-PLAN.md — E2E harness (Playwright 1.65.1 pin, isolated secret-free test compose, run_e2e.sh) plus fresh-start, watchlist and trading specs (TEST-03)
 
 **Wave 3** *(blocked on Wave 2 completion)*
 
@@ -194,4 +194,4 @@ Plans:
 | 1. Live Streaming Terminal | 9/9 | Complete    | 2026-11-24 |
 | 2. Trading & Portfolio | 10/10 | Complete    | 2026-11-25 |
 | 3. AI Chat Copilot | 18/18 | Complete   | 2026-11-25 |
-| 4. Packaging & E2E | 2/5 | In Progress|  |
+| 4. Packaging & E2E | 3/5 | In Progress|  |
