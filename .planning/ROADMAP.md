@@ -129,9 +129,9 @@ Plans:
 
 **Wave 4** *(blocked on Wave 3 completion)*
 
-- [ ] 03-10-PLAN.md — /api/chat + history router, create_app wiring, API and mock end-to-end suites (CHAT-01, CHAT-05, CHAT-07, CHAT-08)
-- [ ] 03-12-PLAN.md — D-11 conditional narration call within the turn budget (skipped in mock mode)
-- [ ] 03-13-PLAN.md — Chat panel, dock/rail/overlay state machine, grid third column (AIUI-01, AIUI-04)
+- [x] 03-10-PLAN.md — /api/chat + history router, create_app wiring, API and mock end-to-end suites (CHAT-01, CHAT-05, CHAT-07, CHAT-08)
+- [x] 03-12-PLAN.md — D-11 conditional narration call within the turn budget (skipped in mock mode)
+- [x] 03-13-PLAN.md — Chat panel, dock/rail/overlay state machine, grid third column (AIUI-01, AIUI-04)
 
 **Wave 5** *(blocked on Wave 4 completion)*
 
@@ -167,5 +167,5 @@ Plans:
 |-------|----------------|--------|-----------|
 | 1. Live Streaming Terminal | 9/9 | Complete    | 2026-11-24 |
 | 2. Trading & Portfolio | 10/10 | Complete    | 2026-11-25 |
-| 3. AI Chat Copilot | 9/15 | In Progress|  |
+| 3. AI Chat Copilot | 12/15 | In Progress|  |
 | 4. Packaging & E2E | 0/TBD | Not started | - |
