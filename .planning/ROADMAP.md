@@ -147,8 +147,8 @@ Plans:
 
 **Wave 8** *(gap closure: UAT-1, UAT-2, CR-01)*
 
-- [ ] 03-16-PLAN.md — Grid reflow after chat collapse/expand (minmax(0,1fr) + min-width:0) and load-once chat history (UAT-1, CR-01)
-- [ ] 03-17-PLAN.md — Right-align user bubbles, left-align assistant bubbles (UAT-2)
+- [x] 03-16-PLAN.md — Grid reflow after chat collapse/expand (minmax(0,1fr) + min-width:0) and load-once chat history (UAT-1, CR-01)
+- [x] 03-17-PLAN.md — Right-align user bubbles, left-align assistant bubbles (UAT-2)
 
 **Wave 9** *(blocked on Wave 8 completion)*
 
@@ -176,5 +176,5 @@ Plans:
 |-------|----------------|--------|-----------|
 | 1. Live Streaming Terminal | 9/9 | Complete    | 2026-11-24 |
 | 2. Trading & Portfolio | 10/10 | Complete    | 2026-11-25 |
-| 3. AI Chat Copilot | 15/15 | In Progress|  |
+| 3. AI Chat Copilot | 17/18 | In Progress|  |
 | 4. Packaging & E2E | 0/TBD | Not started | - |
