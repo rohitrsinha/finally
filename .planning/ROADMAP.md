@@ -168,7 +168,24 @@ Plans:
   2. Running the start script repeatedly is safe; the stop script removes the container but keeps the volume, so cash, positions, watchlist, and chat survive a restart; Windows PowerShell scripts behave the same
   3. `docker-compose.test.yml` runs the Playwright suite with `LLM_MOCK=true` and passes: fresh start (10 tickers, $10k, streaming), watchlist add/remove, buy, sell, heatmap and P&L chart rendering, mocked AI chat trade shown inline, and SSE reconnection
 
-**Plans**: TBD
+**Plans**: 5 plans
+Plans:
+**Wave 1**
+
+- [ ] 04-01-PLAN.md — Self-hosted fonts (OPS-01 build blocker), final Dockerfile with HEALTHCHECK, .dockerignore, optional docker-compose.yml, scratch-volume persistence proof (OPS-01, OPS-02, OPS-05)
+
+**Wave 2** *(blocked on Wave 1 completion)*
+
+- [ ] 04-02-PLAN.md — start/stop scripts for macOS/Linux and Windows PowerShell per D-01..D-05, .gitattributes, branch and parity checks (OPS-03, OPS-04)
+- [ ] 04-03-PLAN.md — E2E harness (Playwright 1.65.1 pin, isolated secret-free test compose, run_e2e.sh) plus fresh-start, watchlist and trading specs (TEST-03)
+
+**Wave 3** *(blocked on Wave 2 completion)*
+
+- [ ] 04-04-PLAN.md — Heatmap/P&L, mocked AI chat, and SSE reconnect specs (setOffline spike with TCP-proxy fallback) (TEST-03)
+
+**Wave 4** *(blocked on Wave 3 completion)*
+
+- [ ] 04-05-PLAN.md — Phase gate (all suites, E2E twice, literal docker run, data untouched) and human verification
 
 ## Progress
 
@@ -177,4 +194,4 @@ Plans:
 | 1. Live Streaming Terminal | 9/9 | Complete    | 2026-11-24 |
 | 2. Trading & Portfolio | 10/10 | Complete    | 2026-11-25 |
 | 3. AI Chat Copilot | 18/18 | Complete   | 2026-11-25 |
-| 4. Packaging & E2E | 0/TBD | Not started | - |
+| 4. Packaging & E2E | 0/5 | Not started | - |
