@@ -181,7 +181,7 @@ Plans:
 
 **Wave 3** *(blocked on Wave 2 completion)*
 
-- [ ] 04-04-PLAN.md — Heatmap/P&L, mocked AI chat, and SSE reconnect specs (setOffline spike with TCP-proxy fallback) (TEST-03)
+- [x] 04-04-PLAN.md — Heatmap/P&L, mocked AI chat, and SSE reconnect specs (setOffline spike with TCP-proxy fallback) (TEST-03)
 
 **Wave 4** *(blocked on Wave 3 completion)*
 
@@ -194,4 +194,4 @@ Plans:
 | 1. Live Streaming Terminal | 9/9 | Complete    | 2026-11-24 |
 | 2. Trading & Portfolio | 10/10 | Complete    | 2026-11-25 |
 | 3. AI Chat Copilot | 18/18 | Complete   | 2026-11-25 |
-| 4. Packaging & E2E | 3/5 | In Progress|  |
+| 4. Packaging & E2E | 4/5 | In Progress|  |
