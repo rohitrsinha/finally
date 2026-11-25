@@ -2,11 +2,14 @@
 
 from __future__ import annotations
 
+import asyncio
+
 import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
 from app.config import AppConfig
+from app.llm import LLMClient, MockLLMClient
 from app.main import create_app
 from app.market import MarketDataConfig, MarketDataSource
 
@@ -42,9 +45,35 @@ class StubSource(MarketDataSource):
         return "stub"
 
 
+class FakeLLMClient(LLMClient):
+    """Queue of raw replies (str) or exceptions; records calls."""
+
+    def __init__(self, replies: list | None = None, delay: float = 0.0) -> None:
+        self.replies = list(replies or [])
+        self.delay = delay
+        self.calls: list[list[dict[str, str]]] = []
+        self.timeouts: list[float | None] = []
+
+    @property
+    def available(self) -> bool:
+        return True
+
+    async def complete(self, messages, *, timeout=None) -> str:
+        self.calls.append(messages)
+        self.timeouts.append(timeout)
+        if self.delay:
+            await asyncio.sleep(self.delay)
+        item = self.replies.pop(0)
+        if isinstance(item, BaseException):
+            raise item
+        return item
+
+
 @pytest.fixture
 def make_app(tmp_path):
-    def _make(source=None, static_dir=None, snapshot_interval: float = 30.0) -> FastAPI:
+    def _make(
+        source=None, static_dir=None, snapshot_interval: float = 30.0, llm=None
+    ) -> FastAPI:
         config = AppConfig(
             db_path=tmp_path / "db" / "finally.db",
             static_dir=static_dir or tmp_path / "no-static",
@@ -54,6 +83,7 @@ def make_app(tmp_path):
             source=source,
             market_config=MarketDataConfig(simulator_interval=0.05, simulator_seed=1),
             snapshot_interval=snapshot_interval,
+            llm=llm if llm is not None else MockLLMClient(),
         )
 
     return _make
