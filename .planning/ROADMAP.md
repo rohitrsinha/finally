@@ -139,7 +139,7 @@ Plans:
 
 **Wave 6** *(blocked on Wave 5 completion)*
 
-- [ ] 03-14-PLAN.md — Phase gate (suites, build, mock-mode HTTP smoke) + human UI verification
+- [x] 03-14-PLAN.md — Phase gate (suites, build, mock-mode HTTP smoke) + human UI verification
 
 **Wave 7** *(blocked on Wave 6 completion)*
 
@@ -167,5 +167,5 @@ Plans:
 |-------|----------------|--------|-----------|
 | 1. Live Streaming Terminal | 9/9 | Complete    | 2026-11-24 |
 | 2. Trading & Portfolio | 10/10 | Complete    | 2026-11-25 |
-| 3. AI Chat Copilot | 13/15 | In Progress|  |
+| 3. AI Chat Copilot | 14/15 | In Progress|  |
 | 4. Packaging & E2E | 0/TBD | Not started | - |

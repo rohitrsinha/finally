@@ -4,13 +4,13 @@ milestone: v1.0
 milestone_name: milestone
 status: executing
 stopped_at: Phase 3 UI-SPEC approved
-last_updated: "2026-11-25T16:37:00.602Z"
-last_activity: 2026-11-25 -- Phase 3 execution started
+last_updated: "2026-11-25T18:08:19.832Z"
+last_activity: 2026-11-25
 progress:
   total_phases: 4
   completed_phases: 2
   total_plans: 34
-  completed_plans: 19
+  completed_plans: 33
   percent: 50
 ---
 
@@ -26,11 +26,11 @@ See: .planning/PROJECT.md (updated 2026-11-23)
 ## Current Position
 
 Phase: 3 (ai-chat-copilot) — EXECUTING
-Plan: 1 of 15
-Status: Executing Phase 3
-Last activity: 2026-11-25 -- Phase 3 execution started
+Plan: 2 of 15
+Status: Ready to execute
+Last activity: 2026-11-25
 
-Progress: [██████████] 100%
+Progress: [██████████] 97%
 
 ## Performance Metrics
 
@@ -69,6 +69,8 @@ None yet.
 
 - [Phase 3]: gpt-oss-120b structured output via OpenRouter/Cerebras is unverified (LOW confidence); spike first
 - [Phase 1]: Confirm Lightweight Charts v5 and Tailwind v4 specifics in first frontend tasks
+- Phase 3 UAT-1 (major): chat panel overflows off-screen after collapse/expand instead of reflowing grid
+- Phase 3 UAT-2 (minor): user and assistant chat bubbles both left-aligned; user should be right-aligned
 
 ## Deferred Items
 
@@ -78,6 +80,6 @@ None yet.
 
 ## Session Continuity
 
-Last session: 2026-11-25T15:29:46.092Z
+Last session: 2026-11-25T18:08:15.639Z
 Stopped at: Phase 3 UI-SPEC approved
-Resume file: .planning/phases/03-ai-chat-copilot/03-UI-SPEC.md
+Resume file: None
