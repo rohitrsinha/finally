@@ -89,8 +89,10 @@ export const useChatStore = create<ChatState>(initialState);
 let localSeq = 0;
 let errSeq = 0;
 
+// Idempotent: ChatPanel remounts on every dock expand, so only "idle"/"error" fetch.
 export async function loadChatHistory(): Promise<void> {
-  if (useChatStore.getState().historyStatus === "loading") return;
+  const status = useChatStore.getState().historyStatus;
+  if (status === "loading" || status === "loaded") return;
   useChatStore.setState({ historyStatus: "loading" });
   try {
     const wire = await fetchChatHistory(50);
@@ -103,9 +105,11 @@ export async function loadChatHistory(): Promise<void> {
       restored: true,
       error: false,
     }));
+    const ids = new Set(restored.map((m) => m.id));
     useChatStore.setState((s) => ({
-      // Messages sent while history was loading stay after the restored ones.
-      messages: [...restored, ...s.messages],
+      // Messages sent while history was loading stay after the restored ones;
+      // stale restored rows and id collisions are dropped.
+      messages: [...restored, ...s.messages.filter((m) => !m.restored && !ids.has(m.id))],
       restoredCount: restored.length,
       historyStatus: "loaded",
     }));

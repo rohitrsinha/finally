@@ -8,6 +8,7 @@ vi.mock("@/lib/api", () => ({
 vi.mock("@/lib/portfolio", () => ({ noteFills: vi.fn(), refreshPortfolio: vi.fn() }));
 vi.mock("@/lib/watchlist", () => ({ loadWatchlist: vi.fn() }));
 
+import { fetchChatHistory } from "@/lib/api";
 import { ChatDock } from "@/components/ChatDock";
 import { resetChatForTests, useChatStore } from "@/lib/chat";
 
@@ -35,6 +36,8 @@ async function mount() {
 beforeEach(() => {
   window.localStorage.clear();
   resetChatForTests();
+  vi.mocked(fetchChatHistory).mockReset();
+  vi.mocked(fetchChatHistory).mockResolvedValue([]);
 });
 
 describe("ChatDock", () => {
@@ -131,5 +134,45 @@ describe("ChatDock", () => {
       fireEvent.click(screen.getByTestId("chat-rail"));
     });
     expect(useChatStore.getState().unread).toBe(false);
+  });
+
+  const HISTORY = [
+    { id: "h1", role: "user", content: "hi", created_at: "t1" },
+    { id: "h2", role: "assistant", content: "yo", created_at: "t2" },
+  ] as never;
+
+  it("collapse/expand with history does not duplicate messages", async () => {
+    vi.mocked(fetchChatHistory).mockResolvedValue(HISTORY);
+    mockWide(true);
+    await mount();
+    for (let i = 0; i < 3; i++) {
+      await act(async () => {
+        fireEvent.click(screen.getByTestId("chat-collapse"));
+      });
+      await act(async () => {
+        fireEvent.click(screen.getByTestId("chat-rail"));
+      });
+    }
+    const rows = screen.getAllByTestId("chat-message");
+    expect(rows).toHaveLength(2);
+    expect(rows.map((r) => r.getAttribute("data-message-id"))).toEqual(["h1", "h2"]);
+    expect(fetchChatHistory).toHaveBeenCalledTimes(1);
+    expect(screen.getAllByTestId("chat-history-divider")).toHaveLength(1);
+  });
+
+  it("narrow first-open then collapse and reopen keeps 2 messages", async () => {
+    vi.mocked(fetchChatHistory).mockResolvedValue(HISTORY);
+    mockWide(false);
+    await mount();
+    await act(async () => {
+      fireEvent.click(screen.getByTestId("chat-rail"));
+    });
+    await act(async () => {
+      fireEvent.keyDown(screen.getByTestId("chat-input"), { key: "Escape" });
+    });
+    await act(async () => {
+      fireEvent.click(screen.getByTestId("chat-rail"));
+    });
+    expect(screen.getAllByTestId("chat-message")).toHaveLength(2);
   });
 });
