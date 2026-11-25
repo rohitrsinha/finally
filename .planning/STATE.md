@@ -28,7 +28,7 @@ See: .planning/PROJECT.md (updated 2026-11-23)
 Phase: 3 (ai-chat-copilot) — EXECUTING
 Plan: 14 of 15
 Status: Ready to execute
-Last activity: 2026-11-25
+Last activity: 2026-11-25 - Completed quick task 261125-k0o: Switch LLM provider from OpenRouter to OpenAI
 
 Progress: [██████████] 97%
 
@@ -67,10 +67,17 @@ None yet.
 
 ### Blockers/Concerns
 
-- [Phase 3]: gpt-oss-120b structured output via OpenRouter/Cerebras is unverified (LOW confidence); spike first
+- [Phase 3]: LLM provider switched to OpenAI gpt-4.1-mini (quick 261125-k0o); structured output unverified live until 03-15 spike runs with OPENAI_API_KEY
+- [Phase 2]: tests/services/test_snapshots.py::test_run_invokes_maintenance_under_lock is flaky (~50% fail, timing)
 - [Phase 1]: Confirm Lightweight Charts v5 and Tailwind v4 specifics in first frontend tasks
 - Phase 3 UAT-1 (major): chat panel overflows off-screen after collapse/expand instead of reflowing grid
 - Phase 3 UAT-2 (minor): user and assistant chat bubbles both left-aligned; user should be right-aligned
+
+### Quick Tasks Completed
+
+| # | Description | Date | Commit | Directory |
+|---|-------------|------|--------|-----------|
+| 261125-k0o | Switch LLM provider from OpenRouter to OpenAI (gpt-4.1-mini, OPENAI_API_KEY) | 2026-11-25 | 466d7a6 | [261125-k0o-switch-llm-provider-from-openrouter-to-o](./quick/261125-k0o-switch-llm-provider-from-openrouter-to-o/) |
 
 ## Deferred Items
 
