@@ -69,3 +69,47 @@ describe("ChatMessage", () => {
     expect(renderMarkdown).toHaveBeenCalledTimes(1);
   });
 });
+
+describe("alignment (UAT-2)", () => {
+  it("user row anchors to the right edge", () => {
+    render(<ChatMessage message={msg({ role: "user" })} />);
+    const el = screen.getByTestId("chat-message");
+    expect(el.dataset.align).toBe("end");
+    expect(el.className).toContain("justify-end");
+    const col = el.firstElementChild as HTMLElement;
+    expect(col.className).toContain("ml-auto");
+    expect(col.className).toContain("items-end");
+    expect(col.className).toContain("max-w-[88%]");
+    expect(screen.getByTestId("chat-message-text").className).toContain("w-fit");
+  });
+
+  it("assistant row anchors to the left edge", () => {
+    render(<ChatMessage message={msg()} />);
+    const el = screen.getByTestId("chat-message");
+    expect(el.dataset.align).toBe("start");
+    expect(el.className).toContain("justify-start");
+    const col = el.firstElementChild as HTMLElement;
+    expect(col.className).toContain("mr-auto");
+    expect(col.className).toContain("items-start");
+    expect(col.className).toContain("max-w-[88%]");
+    expect(screen.getByTestId("chat-message-text").className).toContain("w-fit");
+  });
+
+  it("error assistant row is left-aligned", () => {
+    render(<ChatMessage message={msg({ error: true })} />);
+    expect(screen.getByTestId("chat-message").dataset.align).toBe("start");
+  });
+
+  it("user and assistant rows differ", () => {
+    render(
+      <>
+        <ChatMessage message={msg({ id: "u", role: "user" })} />
+        <ChatMessage message={msg({ id: "a" })} />
+      </>,
+    );
+    const [u, a] = screen.getAllByTestId("chat-message");
+    expect(u.dataset.align).not.toBe(a.dataset.align);
+    expect(u.className).not.toContain("justify-start");
+    expect(a.className).not.toContain("justify-end");
+  });
+});
