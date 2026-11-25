@@ -1,0 +1,205 @@
+import { create } from "zustand";
+import { fetchChatHistory, sendChat } from "@/lib/api";
+import { noteFills, refreshPortfolio } from "@/lib/portfolio";
+import type { TradeSide } from "@/lib/portfolio";
+import { loadWatchlist } from "@/lib/watchlist";
+
+export const CHAT_TIMEOUT_MS = 45000;
+export const NETWORK_ERROR_COPY = "Couldn't reach the server. Check your connection and try again.";
+
+export type ChatActionStatus = "ok" | "failed" | "skipped" | "proposed";
+
+export interface ChatActionRef {
+  kind: "trade" | "watchlist";
+  side?: TradeSide;
+  quantity?: number | null;
+  watchlist_action?: "add" | "remove";
+  ticker: string | null;
+  status?: "failed" | "skipped";
+}
+
+export interface ChatAction {
+  kind: "trade" | "watchlist";
+  status: ChatActionStatus;
+  ticker: string | null;
+  side?: TradeSide;
+  quantity?: number | null;
+  price?: number;
+  total?: number;
+  watchlist_action?: "add" | "remove";
+  code?: string;
+  reason?: string;
+  need?: number;
+  have?: number;
+  held?: number;
+  depends_on?: ChatActionRef;
+  step?: number;
+  depends_on_step?: number | null;
+}
+
+export interface ChatMessage {
+  id: string;
+  role: "user" | "assistant";
+  content: string;
+  actions: ChatAction[];
+  created_at: string;
+  restored: boolean;
+  error: boolean;
+}
+
+export interface ChatMessageWire {
+  id: string;
+  role: "user" | "assistant";
+  content: string;
+  actions?: ChatAction[] | null;
+  created_at: string;
+}
+
+export interface ChatReply {
+  id: string;
+  user_message_id: string;
+  message: string;
+  actions: ChatAction[];
+  error: null | "not_configured" | "llm_error" | "malformed_output";
+  created_at: string;
+}
+
+interface ChatState {
+  messages: ChatMessage[];
+  historyStatus: "idle" | "loading" | "loaded" | "error";
+  restoredCount: number;
+  sending: boolean;
+  unread: boolean;
+  dockOpen: boolean;
+  dockWide: boolean;
+}
+
+const initialState = (): ChatState => ({
+  messages: [],
+  historyStatus: "idle",
+  restoredCount: 0,
+  sending: false,
+  unread: false,
+  dockOpen: true,
+  dockWide: true,
+});
+
+export const useChatStore = create<ChatState>(initialState);
+
+let localSeq = 0;
+let errSeq = 0;
+
+export async function loadChatHistory(): Promise<void> {
+  if (useChatStore.getState().historyStatus === "loading") return;
+  useChatStore.setState({ historyStatus: "loading" });
+  try {
+    const wire = await fetchChatHistory(50);
+    const restored: ChatMessage[] = wire.map((m) => ({
+      id: m.id,
+      role: m.role,
+      content: m.content,
+      actions: m.actions ?? [],
+      created_at: m.created_at,
+      restored: true,
+      error: false,
+    }));
+    useChatStore.setState((s) => ({
+      // Messages sent while history was loading stay after the restored ones.
+      messages: [...restored, ...s.messages],
+      restoredCount: restored.length,
+      historyStatus: "loaded",
+    }));
+  } catch {
+    useChatStore.setState({ historyStatus: "error" });
+  }
+}
+
+export function setDock(patch: { open?: boolean; wide?: boolean }): void {
+  useChatStore.setState((s) => ({
+    dockOpen: patch.open ?? s.dockOpen,
+    dockWide: patch.wide ?? s.dockWide,
+    unread: patch.open === true ? false : s.unread,
+  }));
+}
+
+export function markChatRead(): void {
+  useChatStore.setState({ unread: false });
+}
+
+export function resetChatForTests(): void {
+  localSeq = 0;
+  errSeq = 0;
+  useChatStore.setState(initialState());
+}
+
+function nowIso(): string {
+  return new Date().toISOString();
+}
+
+/** Refresh the terminal after a live reply. Restored history never calls this. */
+export function applyChatActions(actions: ChatAction[]): void {
+  const okTrades = actions.filter((a) => a.kind === "trade" && a.status === "ok" && a.ticker && a.side);
+  const okWatch = actions.some((a) => a.kind === "watchlist" && a.status === "ok" && a.ticker);
+  if (okTrades.length > 0) {
+    noteFills(okTrades.map((a) => ({ ticker: a.ticker as string, side: a.side as TradeSide })));
+    void refreshPortfolio();
+  }
+  if (okWatch) void loadWatchlist();
+}
+
+export async function sendChatMessage(text: string): Promise<void> {
+  const content = text.trim();
+  if (!content || useChatStore.getState().sending) return;
+  const localId = `local-${++localSeq}`;
+  useChatStore.setState((s) => ({
+    sending: true,
+    messages: [
+      ...s.messages,
+      { id: localId, role: "user", content, actions: [], created_at: nowIso(), restored: false, error: false },
+    ],
+  }));
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), CHAT_TIMEOUT_MS);
+  try {
+    const reply = await sendChat(content, controller.signal);
+    useChatStore.setState((s) => ({
+      messages: [
+        ...s.messages.map((m) => (m.id === localId ? { ...m, id: reply.user_message_id } : m)),
+        {
+          id: reply.id,
+          role: "assistant",
+          content: reply.message,
+          actions: reply.actions ?? [],
+          created_at: reply.created_at,
+          restored: false,
+          error: reply.error !== null,
+        },
+      ],
+      unread: s.dockOpen ? s.unread : true,
+    }));
+    if (reply.error === null) applyChatActions(reply.actions ?? []);
+  } catch {
+    // Fixed copy only: never surface status codes or server detail (T-03-26).
+    useChatStore.setState((s) => ({
+      messages: [
+        ...s.messages,
+        {
+          id: `local-err-${++errSeq}`,
+          role: "assistant",
+          content: NETWORK_ERROR_COPY,
+          actions: [],
+          created_at: nowIso(),
+          restored: false,
+          error: true,
+        },
+      ],
+      unread: s.dockOpen ? s.unread : true,
+    }));
+    // The request may have executed server-side; resync silently.
+    void refreshPortfolio();
+    void loadWatchlist();
+  } finally {
+    clearTimeout(timer);
+    useChatStore.setState({ sending: false });
+  }
+}
