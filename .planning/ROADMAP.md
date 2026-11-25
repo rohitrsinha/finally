@@ -118,9 +118,9 @@ Plans:
 
 **Wave 2** *(blocked on Wave 1 completion)*
 
-- [ ] 03-06-PLAN.md — LiteLLM client (cerebras skill, lazy import, degrade retry) + deterministic mock (CHAT-02, CHAT-08)
-- [ ] 03-07-PLAN.md — chat_messages repository + ActionExecutor over TradeService/WatchlistService, with deadline-aware skips (CHAT-03, CHAT-04, CHAT-06)
-- [ ] 03-08-PLAN.md — Frontend chat store and API: history restore, send flow, post-action refresh (CHAT-07, AIUI-03)
+- [x] 03-06-PLAN.md — LiteLLM client (cerebras skill, lazy import, degrade retry) + deterministic mock (CHAT-02, CHAT-08)
+- [x] 03-07-PLAN.md — chat_messages repository + ActionExecutor over TradeService/WatchlistService, with deadline-aware skips (CHAT-03, CHAT-04, CHAT-06)
+- [x] 03-08-PLAN.md — Frontend chat store and API: history restore, send flow, post-action refresh (CHAT-07, AIUI-03)
 
 **Wave 3** *(blocked on Wave 2 completion)*
 
@@ -167,5 +167,5 @@ Plans:
 |-------|----------------|--------|-----------|
 | 1. Live Streaming Terminal | 9/9 | Complete    | 2026-11-24 |
 | 2. Trading & Portfolio | 10/10 | Complete    | 2026-11-25 |
-| 3. AI Chat Copilot | 4/15 | In Progress|  |
+| 3. AI Chat Copilot | 7/15 | In Progress|  |
 | 4. Packaging & E2E | 0/TBD | Not started | - |
