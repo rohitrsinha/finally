@@ -44,6 +44,8 @@ export interface LastFill {
   side: TradeSide;
   seq: number;
   at: number;
+  // All tickers filled by one action (a multi-trade chat reply); absent on older fills.
+  tickers?: string[];
 }
 
 interface PortfolioState {
@@ -94,6 +96,7 @@ export function applyTradeResult(res: TradeResult): void {
       side: res.trade.side,
       seq: (s.lastFill?.seq ?? 0) + 1,
       at: Date.now(),
+      tickers: [res.trade.ticker],
     },
   }));
   if (res.portfolio === null) void refreshPortfolio();
@@ -105,7 +108,26 @@ export function applyTradeResult(res: TradeResult): void {
  */
 export function noteRecoveredFill(ticker: string, side: TradeSide): void {
   usePortfolioStore.setState((s) => ({
-    lastFill: { ticker, side, seq: (s.lastFill?.seq ?? 0) + 1, at: Date.now() },
+    lastFill: { ticker, side, seq: (s.lastFill?.seq ?? 0) + 1, at: Date.now(), tickers: [ticker] },
+  }));
+}
+
+/**
+ * Highlight several fills at once (a chat reply with multiple ok trades).
+ * Bumps seq exactly once so the P&L panel refetches history once per reply.
+ */
+export function noteFills(fills: { ticker: string; side: TradeSide }[]): void {
+  if (fills.length === 0) return;
+  const last = fills[fills.length - 1];
+  const tickers = [...new Set(fills.map((f) => f.ticker))];
+  usePortfolioStore.setState((s) => ({
+    lastFill: {
+      ticker: last.ticker,
+      side: last.side,
+      seq: (s.lastFill?.seq ?? 0) + 1,
+      at: Date.now(),
+      tickers,
+    },
   }));
 }
 
