@@ -1,0 +1,14 @@
+{
+  "name": "finally-e2e",
+  "private": true,
+  "scripts": {
+    "test": "playwright test",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "e2e:docker": "bash run_e2e.sh"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.65.1",
+    "@types/node": "22.20.5",
+    "typescript": "5.9.3"
+  }
+}
