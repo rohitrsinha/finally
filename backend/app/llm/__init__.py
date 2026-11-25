@@ -5,8 +5,18 @@ Public API:
     extract_json, parse_reply, ParsedReply   - tolerant output parsing
     SYSTEM_PROMPT, ERROR_COPY, format_context, summarize_actions, build_messages
                                              - prompt/context/history builders
+    LLMClient, LLMConfig, LLMUnavailable, LiteLLMClient, MockLLMClient,
+    create_llm_client                        - client boundary (litellm imported lazily)
 """
 
+from .client import (
+    LiteLLMClient,
+    LLMClient,
+    LLMConfig,
+    LLMUnavailable,
+    create_llm_client,
+)
+from .mock import MockLLMClient
 from .parse import ParsedReply, extract_json, parse_reply
 from .prompt import (
     ERROR_COPY,
@@ -29,4 +39,10 @@ __all__ = [
     "ParsedReply",
     "extract_json",
     "parse_reply",
+    "LLMClient",
+    "LLMConfig",
+    "LLMUnavailable",
+    "LiteLLMClient",
+    "MockLLMClient",
+    "create_llm_client",
 ]
