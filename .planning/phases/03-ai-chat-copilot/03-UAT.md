@@ -3,7 +3,7 @@ status: testing
 phase: 03-ai-chat-copilot
 source: [03-01-SUMMARY.md, 03-02-SUMMARY.md, 03-03-SUMMARY.md, 03-04-SUMMARY.md, 03-05-SUMMARY.md, 03-06-SUMMARY.md, 03-07-SUMMARY.md, 03-08-SUMMARY.md, 03-09-SUMMARY.md, 03-10-SUMMARY.md, 03-11-SUMMARY.md, 03-12-SUMMARY.md, 03-13-SUMMARY.md, 03-14-SUMMARY.md, 03-15-SUMMARY.md, 03-16-SUMMARY.md, 03-17-SUMMARY.md, 03-18-SUMMARY.md, 03-REVIEW-FIX.md]
 started: 2026-11-25T23:55:00Z
-updated: 2026-11-26T00:10:00Z
+updated: 2026-11-26T00:40:00Z
 ---
 
 ## Current Test
@@ -101,6 +101,7 @@ blocked: 0
   artifacts:
     - path: "backend/app/market/massive_client.py"
       issue: "enum member formatted into URL (fixed 4cc1a7c)"
-  missing:
-    - "Decision: with a non-entitled key, either unset MASSIVE_API_KEY (simulator) or fall back to the simulator automatically"
+  missing: []
+  resolution: "User decision: auto-fallback, and show in the UI that the data is simulated. Implemented in 787288b (FallbackMarketDataSource: on 401/403 key rejection switch to the simulator on the same cache/tickers; data_status in /api/health and SSE `source` event) and 6829a83 (header SIMULATED DATA badge; warning glyph + tooltip reason after a fallback). Verified end-to-end with the user's real key: health reports simulator/simulated/reason, indicator LIVE, prices ticking, badge shown."
+  status_after_fix: resolved
   debug_session: ""
