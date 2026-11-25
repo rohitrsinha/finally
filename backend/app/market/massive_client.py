@@ -95,6 +95,12 @@ def parse_snapshot(snap: Any) -> ParsedQuote | None:
     return None
 
 
+
+def _is_not_entitled(exc: Exception) -> bool:
+    """True when Massive rejected the key for this endpoint (HTTP 403 NOT_AUTHORIZED)."""
+    text = str(exc).lower()
+    return "not_authorized" in text or "not entitled" in text
+
 class MassiveDataSource(MarketDataSource):
     """MarketDataSource backed by the Massive (Polygon.io) REST API.
 
@@ -239,6 +245,12 @@ class MassiveDataSource(MarketDataSource):
                 self._current_delay(),
                 e,
             )
+            if self._failures == 1 and _is_not_entitled(e):
+                logger.error(
+                    "Massive: this API key is not entitled to the stock snapshot endpoint "
+                    "(it needs a paid plan). Remove MASSIVE_API_KEY from .env to use the "
+                    "built-in simulator."
+                )
             return
 
         self._failures = 0
@@ -267,7 +279,10 @@ class MassiveDataSource(MarketDataSource):
 
     def _fetch_snapshots(self, tickers: list[str]) -> list:
         """Synchronous call to the Massive REST API. Runs in a thread."""
+        # Pass the plain string: SnapshotMarketType is a non-str Enum, and the SDK
+        # formats it into the URL path, giving /locale/global/markets/
+        # SnapshotMarketType.STOCKS/tickers (a 404). "stocks" maps to locale "us".
         return self._client.get_snapshot_all(
-            market_type=SnapshotMarketType.STOCKS,
+            market_type=SnapshotMarketType.STOCKS.value,
             tickers=tickers,
         )

@@ -508,3 +508,38 @@ class TestMassiveBatching:
         assert cache.version == v0 + 1
         assert len(cache) == 3
         assert all(cache.get(t).reference_price == 190.0 for t in source._tickers)
+
+
+class TestMassiveRequestShape:
+    """Guards against the real-API bugs that unit mocks of _fetch_snapshots can't see."""
+
+    def test_snapshot_url_uses_stocks_us_path(self):
+        from massive import RESTClient
+
+        source = MassiveDataSource(api_key="test-key", price_cache=PriceCache(), poll_interval=60.0)
+        source._client = RESTClient(api_key="test-key")
+        captured = {}
+
+        def fake_get(*, path, params, **kwargs):
+            captured["path"] = path
+            captured["params"] = params
+            return []
+
+        with patch.object(source._client, "_get", side_effect=fake_get):
+            source._fetch_snapshots(["AAPL", "MSFT"])
+
+        assert captured["path"] == "/v2/snapshot/locale/us/markets/stocks/tickers"
+        assert captured["params"]["tickers"] == "AAPL,MSFT"
+
+    async def test_not_entitled_key_logs_actionable_hint_once(self, caplog):
+        source = MassiveDataSource(api_key="test-key", price_cache=PriceCache(), poll_interval=60.0)
+        source._tickers = ["AAPL"]
+        source._client = MagicMock()
+        err = Exception('{"status":"NOT_AUTHORIZED","message":"You are not entitled to this data."}')
+        with patch.object(source, "_fetch_snapshots", side_effect=err):
+            with caplog.at_level("ERROR", logger="app.market.massive_client"):
+                await source._poll_once()
+                await source._poll_once()
+        hints = [r for r in caplog.records if "Remove MASSIVE_API_KEY" in r.getMessage()]
+        assert len(hints) == 1
+
