@@ -87,6 +87,19 @@ describe("applyTradeResult", () => {
     expect(usePortfolioStore.getState().portfolio?.cash_balance).toBe(70);
   });
 
+  it("portfolio:null keeps the old portfolio, records the fill, and refetches", async () => {
+    applyTradeResult(res(100));
+    mocked.mockResolvedValue(mk(42));
+    applyTradeResult({ ...res(0), portfolio: null });
+    expect(usePortfolioStore.getState().portfolio?.cash_balance).toBe(100);
+    expect(usePortfolioStore.getState().lastFill?.seq).toBe(2);
+    expect(mocked).toHaveBeenCalledTimes(1);
+    expect(mocked).toHaveBeenCalledWith("/api/portfolio");
+    await vi.waitFor(() =>
+      expect(usePortfolioStore.getState().portfolio?.cash_balance).toBe(42),
+    );
+  });
+
   it("reset clears lastFill", () => {
     applyTradeResult(res(1));
     resetPortfolioForTests();
