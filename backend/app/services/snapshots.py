@@ -36,11 +36,18 @@ class SnapshotService:
             return await self._record_locked()
 
     async def _record_locked(self) -> bool:
-        """Record a snapshot; caller must already hold the shared lock."""
+        """Record a snapshot; caller must already hold the shared lock.
+
+        Unpriced holdings are valued at avg cost (same rule as ``value_portfolio`` and the
+        frontend), so one missing quote never blocks snapshots (WR-07, PORT-07, D-14).
+        """
         portfolio = await asyncio.to_thread(get_portfolio, self._db_path, self._cache)
-        if any(not p["priced"] for p in portfolio["positions"]):
-            logger.info("Skipping portfolio snapshot: a position is unpriced")
-            return False
+        unpriced = [p["ticker"] for p in portfolio["positions"] if not p["priced"]]
+        if unpriced:
+            logger.warning(
+                "Recording portfolio snapshot with avg-cost fallback for unpriced: %s",
+                ", ".join(unpriced),
+            )
         await asyncio.to_thread(
             repository.insert_snapshot, self._db_path, portfolio["total_value"]
         )
