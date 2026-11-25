@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { ApiError } from "@/lib/api";
 import { fmtQty, fmtUsd } from "@/lib/format";
-import { submitTrade, type TradeSide } from "@/lib/portfolio";
+import { refreshPortfolio, submitTrade, type TradeSide } from "@/lib/portfolio";
 import { normalizeTicker } from "@/lib/ticker";
 
 const MIN_QTY = 0.0001;
@@ -44,6 +44,7 @@ const COPY = {
   invalid_ticker: "Invalid ticker. Use 1-10 letters or digits.",
   invalid_side: "Choose Buy or Sell and try again.",
   invalid_quantity: "Enter a quantity of at least 0.0001, up to 4 decimal places.",
+  trade_too_small: "Trade value is under $0.01. Increase the quantity.",
   network: "Couldn't reach the server. Check your connection and try again.",
 };
 
@@ -69,11 +70,12 @@ function mapError(err: unknown, ticker: string, qty: number): Failure {
     case "invalid_ticker":
     case "invalid_side":
     case "invalid_quantity":
+    case "trade_too_small":
       return { code, message: COPY[code] };
     case "no_price":
       return {
         code,
-        message: `No live price for ${ticker} yet. Wait for a quote or check the symbol.`,
+        message: `No live price for ${ticker} yet. Try again in a few seconds, or check the symbol.`,
       };
     case "insufficient_cash": {
       const cash = numField(d, "available_cash");
@@ -175,6 +177,8 @@ export function TradeBar() {
       });
       qtyRef.current?.focus();
     } catch (err) {
+      // A network error or 5xx may hide a trade that committed (WR-01); 4xx changed nothing.
+      if (!(err instanceof ApiError) || err.status >= 500) void refreshPortfolio();
       fail(mapError(err, t, n));
     } finally {
       setBusy(false);

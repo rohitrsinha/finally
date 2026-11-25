@@ -4,12 +4,14 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 vi.mock("@/lib/api", async (orig) => ({
   ...(await orig<typeof import("@/lib/api")>()),
   executeTrade: vi.fn(),
+  apiJson: vi.fn(),
 }));
-import { ApiError, executeTrade } from "@/lib/api";
+import { ApiError, apiJson, executeTrade } from "@/lib/api";
 import { TradeBar } from "@/components/TradeBar";
 import { resetPortfolioForTests } from "@/lib/portfolio";
 
 const mocked = vi.mocked(executeTrade);
+const getMock = vi.mocked(apiJson);
 
 const portfolio = {
   cash_balance: 9049.4,
@@ -40,6 +42,8 @@ function fill(ticker: string, qty: string) {
 beforeEach(() => {
   resetPortfolioForTests();
   mocked.mockReset();
+  getMock.mockReset();
+  getMock.mockResolvedValue(portfolio);
 });
 afterEach(() => {
   vi.useRealTimers();
@@ -143,5 +147,66 @@ describe("TradeBar", () => {
     const err = await screen.findByTestId("trade-error");
     expect(err).toHaveAttribute("data-code", "network");
     expect(err).toHaveTextContent("Couldn't reach the server. Check your connection and try again.");
+  });
+
+  it("maps trade_too_small and focuses quantity", async () => {
+    mocked.mockRejectedValue(
+      new ApiError(400, {
+        detail: { code: "trade_too_small", message: "x", min_value: 0.01 },
+      }),
+    );
+    render(<TradeBar />);
+    fill("AAPL", "0.0001");
+    fireEvent.click(screen.getByTestId("trade-buy-button"));
+    const err = await screen.findByTestId("trade-error");
+    expect(err).toHaveAttribute("data-code", "trade_too_small");
+    expect(err).toHaveTextContent("Trade value is under $0.01. Increase the quantity.");
+    expect(screen.getByTestId("trade-quantity-input")).toHaveFocus();
+    expect(getMock).not.toHaveBeenCalled();
+  });
+
+  it("uses the updated no_price copy", async () => {
+    mocked.mockRejectedValue(
+      new ApiError(409, { detail: { code: "no_price", message: "x" } }),
+    );
+    render(<TradeBar />);
+    fill("ZZZZ", "1");
+    fireEvent.click(screen.getByTestId("trade-buy-button"));
+    expect(await screen.findByTestId("trade-error")).toHaveTextContent(
+      "No live price for ZZZZ yet. Try again in a few seconds, or check the symbol.",
+    );
+  });
+
+  it("refetches the portfolio after a 5xx", async () => {
+    mocked.mockRejectedValue(new ApiError(500, null));
+    render(<TradeBar />);
+    fill("AAPL", "1");
+    fireEvent.click(screen.getByTestId("trade-buy-button"));
+    const err = await screen.findByTestId("trade-error");
+    expect(err).toHaveAttribute("data-code", "network");
+    await waitFor(() => expect(getMock).toHaveBeenCalledTimes(1));
+    expect(getMock).toHaveBeenCalledWith("/api/portfolio");
+  });
+
+  it("refetches the portfolio after a non-ApiError rejection", async () => {
+    mocked.mockRejectedValue(new TypeError("fetch failed"));
+    render(<TradeBar />);
+    fill("AAPL", "1");
+    fireEvent.click(screen.getByTestId("trade-buy-button"));
+    await screen.findByTestId("trade-error");
+    await waitFor(() => expect(getMock).toHaveBeenCalledTimes(1));
+  });
+
+  it("does not refetch on 4xx validation failures", async () => {
+    mocked.mockRejectedValue(
+      new ApiError(409, { detail: { code: "insufficient_cash", message: "x" } }),
+    );
+    render(<TradeBar />);
+    fill("AAPL", "1");
+    fireEvent.click(screen.getByTestId("trade-buy-button"));
+    await screen.findByTestId("trade-error");
+    fireEvent.change(screen.getByTestId("trade-quantity-input"), { target: { value: "0" } });
+    fireEvent.click(screen.getByTestId("trade-buy-button"));
+    expect(getMock).not.toHaveBeenCalled();
   });
 });

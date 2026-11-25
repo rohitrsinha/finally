@@ -35,7 +35,8 @@ export interface Trade {
 
 export interface TradeResult {
   trade: Trade;
-  portfolio: Portfolio;
+  // Null when the backend's post-commit portfolio read failed (WR-01); refetch instead.
+  portfolio: Portfolio | null;
 }
 
 export interface LastFill {
@@ -86,7 +87,7 @@ async function fetchOnce(): Promise<void> {
 export function applyTradeResult(res: TradeResult): void {
   appliedSeq = ++requestSeq;
   usePortfolioStore.setState((s) => ({
-    portfolio: res.portfolio,
+    portfolio: res.portfolio ?? s.portfolio,
     error: false,
     lastFill: {
       ticker: res.trade.ticker,
@@ -95,6 +96,7 @@ export function applyTradeResult(res: TradeResult): void {
       at: Date.now(),
     },
   }));
+  if (res.portfolio === null) void refreshPortfolio();
 }
 
 export async function submitTrade(
