@@ -19,7 +19,11 @@ logger = logging.getLogger(__name__)
 
 MODEL = "openai/gpt-4.1-mini"
 _PLACEHOLDER_KEY = "your-openai-api-key-here"
-_REJECT_CLASS_NAMES = {"BadRequestError", "UnsupportedParamsError"}
+# Always a response_format rejection, whatever the message says.
+_UNSUPPORTED_CLASS_NAMES = {"UnsupportedParamsError"}
+# 400-status subclasses that are about the prompt, never about response_format.
+_NOT_FORMAT_CLASS_NAMES = {"ContextWindowExceededError", "ContentPolicyViolationError"}
+_FORMAT_HINTS = ("response_format", "json_schema", "structured output")
 
 
 class LLMUnavailable(Exception):  # noqa: N818 - name fixed by the plan contract
@@ -61,6 +65,24 @@ def _bool_env(name: str, default: bool) -> bool:
         return False
     logger.warning("Ignoring invalid %s=%r; using %s", name, raw, default)
     return default
+
+
+def _rejects_response_format(exc: Exception, status: object) -> bool:
+    """True only when the provider rejected ``response_format`` itself.
+
+    Any other 400 (context too long, content policy) must not turn structured outputs
+    off for the rest of the process, and retrying it without the format would just fail
+    again. The message is inspected but never logged (it may echo the request).
+    """
+    name = type(exc).__name__
+    if name in _UNSUPPORTED_CLASS_NAMES:
+        return True
+    if name in _NOT_FORMAT_CLASS_NAMES:
+        return False
+    if status != 400 and name != "BadRequestError":
+        return False
+    msg = str(exc).lower()
+    return any(h in msg for h in _FORMAT_HINTS)
 
 
 @dataclass(frozen=True)
@@ -149,9 +171,7 @@ class LiteLLMClient(LLMClient):
             raise
         except Exception as exc:
             status = getattr(exc, "status_code", None)
-            rejected = with_format and (
-                type(exc).__name__ in _REJECT_CLASS_NAMES or status == 400
-            )
+            rejected = with_format and _rejects_response_format(exc, status)
             if not rejected:
                 logger.warning("LLM call failed: %s (status=%s)", type(exc).__name__, status)
                 raise LLMUnavailable("provider error") from None

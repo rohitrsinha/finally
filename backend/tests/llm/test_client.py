@@ -19,6 +19,10 @@ class BadRequestError(Exception):
     status_code = 400
 
 
+class ContextWindowExceededError(BadRequestError):
+    pass
+
+
 class Timeout(Exception):  # noqa: N818 - mimics litellm class name
     pass
 
@@ -151,7 +155,7 @@ async def test_not_configured():
 async def test_retry_without_response_format(monkeypatch):
     async def beh(kw, n):
         if "response_format" in kw:
-            raise BadRequestError("nope")
+            raise BadRequestError("response_format json_schema is not supported")
         return _resp("fine")
 
     mod = _install(monkeypatch, beh)
@@ -160,6 +164,29 @@ async def test_retry_without_response_format(monkeypatch):
     assert len(mod.calls) == 2
     assert await c.complete([]) == "fine"
     assert len(mod.calls) == 3 and "response_format" not in mod.calls[2]
+
+
+@pytest.mark.parametrize(
+    "exc",
+    [
+        ContextWindowExceededError("maximum context length exceeded (response_format set)"),
+        BadRequestError("Invalid value for 'messages'"),
+    ],
+)
+async def test_unrelated_400_keeps_response_format(monkeypatch, exc):
+    """WR-02: a 400 that is not about response_format must not downgrade the client."""
+    async def beh(kw, n):
+        if n == 1:
+            raise exc
+        return _resp("fine")
+
+    mod = _install(monkeypatch, beh)
+    c = LiteLLMClient(_cfg())
+    with pytest.raises(LLMUnavailable):
+        await c.complete([])
+    assert len(mod.calls) == 1
+    assert await c.complete([]) == "fine"
+    assert "response_format" in mod.calls[1]
 
 
 async def test_hang_backstop(monkeypatch):
