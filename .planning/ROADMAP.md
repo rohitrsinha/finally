@@ -107,7 +107,43 @@ Plans:
   4. Malformed or invalid LLM output yields a user-visible message, never a server error, and with `LLM_MOCK=true` responses are deterministic (including a trade, a watchlist change, and a failure path) without calling OpenRouter
   5. With a real `OPENROUTER_API_KEY`, gpt-oss-120b via OpenRouter/Cerebras returns structured `{message, trades, watchlist_changes}` that is parsed and executed correctly; backend and frontend unit tests pass
 
-**Plans**: TBD
+**Plans**: 15 plans
+Plans:
+**Wave 1**
+
+- [ ] 03-02-PLAN.md — LLM contract layer: strict ChatReply schema, tolerant parser, system prompt/context/history builder (CHAT-02, CHAT-05)
+- [ ] 03-03-PLAN.md — Pure outcome-based dependency analysis: ordering, cap, D-12 skips, D-21 detection, affirmative check (TDD)
+- [ ] 03-04-PLAN.md — Frontend refactors: multi-fill highlight (noteFills) and extracted loadWatchlist (AIUI-03)
+- [ ] 03-05-PLAN.md — Sanitized allowed-subset markdown renderer (D-07, TDD)
+
+**Wave 2** *(blocked on Wave 1 completion)*
+
+- [ ] 03-06-PLAN.md — LiteLLM client (cerebras skill, lazy import, degrade retry) + deterministic mock (CHAT-02, CHAT-08)
+- [ ] 03-07-PLAN.md — chat_messages repository + ActionExecutor over TradeService/WatchlistService, with deadline-aware skips (CHAT-03, CHAT-04, CHAT-06)
+- [ ] 03-08-PLAN.md — Frontend chat store and API: history restore, send flow, post-action refresh (CHAT-07, AIUI-03)
+
+**Wave 3** *(blocked on Wave 2 completion)*
+
+- [ ] 03-09-PLAN.md — ChatService: failure ladder, D-21 confirmation-only plan execution (daisy chain), D-11 outcome note, 40s turn time budget (CHAT-01..06)
+- [ ] 03-11-PLAN.md — Chat leaf components: action rows, bubbles, input, chips (AIUI-02, AIUI-04)
+
+**Wave 4** *(blocked on Wave 3 completion)*
+
+- [ ] 03-10-PLAN.md — /api/chat + history router, create_app wiring, API and mock end-to-end suites (CHAT-01, CHAT-05, CHAT-07, CHAT-08)
+- [ ] 03-12-PLAN.md — D-11 conditional narration call within the turn budget (skipped in mock mode)
+- [ ] 03-13-PLAN.md — Chat panel, dock/rail/overlay state machine, grid third column (AIUI-01, AIUI-04)
+
+**Wave 5** *(blocked on Wave 4 completion)*
+
+- [ ] 03-01-PLAN.md — litellm exact pin + pydantic behind a blocking human supply-chain checkpoint, scheduled late so it never stalls implementation (CHAT-02)
+
+**Wave 6** *(blocked on Wave 5 completion)*
+
+- [ ] 03-14-PLAN.md — Phase gate (suites, build, mock-mode HTTP smoke) + human UI verification
+
+**Wave 7** *(blocked on Wave 6 completion)*
+
+- [ ] 03-15-PLAN.md — Live structured-output spike with a real key, defaults from the result, real chat round trip (success criterion 5)
 **UI hint**: yes
 **Research flag**: Spike first on structured-output (`response_format`) support for gpt-oss-120b via OpenRouter/Cerebras using the cerebras skill and about 20 live prompts. Keep a fallback JSON parse.
 
@@ -131,5 +167,5 @@ Plans:
 |-------|----------------|--------|-----------|
 | 1. Live Streaming Terminal | 9/9 | Complete    | 2026-11-24 |
 | 2. Trading & Portfolio | 10/10 | Complete    | 2026-11-25 |
-| 3. AI Chat Copilot | 0/TBD | Not started | - |
+| 3. AI Chat Copilot | 0/15 | Planned | - |
 | 4. Packaging & E2E | 0/TBD | Not started | - |

@@ -470,14 +470,18 @@ Not a rename/refactor phase: omitted. (Greenfield additions; `chat_messages` tab
 | A8 | litellm wheel size/dep weight implies a larger Docker image | Standard Stack | Phase 4 image size only |
 | A9 | Chosen D-12 dependency rule (same-ticker, trade->trade) matches user intent | Pattern 4 | See Open Question 2 |
 
-## Open Questions
+## Open Questions (RESOLVED)
 
 1. **Follow-up narration call when an action fails (D-11 "failures are fed back so the reply can mention them")**
    - Known: a single LLM call produces `message` before any trade runs, so it cannot know outcomes. Rows already show failures; the next turn's history will contain them.
    - Recommendation: v1 = single call + rows + outcome-in-history (simple, deterministic, mock-friendly). Add a conditional second plain-text call (reasoning low, 15 s timeout, falls back to the original message) only if the user wants the reply text itself to mention failures. Keep it as a separable plan task; skipped in mock mode. Planner should confirm with the user if D-11 is read strictly.
+   - **RESOLVED-BY-PLAN: 03-09, 03-12.** D-11 (clarified in CONTEXT) is guaranteed deterministically in 03-09 (intent-only prompt wording + appended outcome note); 03-12 adds the conditional narration call (failures/skips only, <=10s, inside the 40s turn budget, skipped in mock mode, deterministic fallback).
 2. **Dependency-skip scope (D-12)**: literal rule (any later same-ticker trade after a failed same-ticker trade is skipped) can wrongly skip a deliberate fallback like `buy 500 TSLA` (failed) then `buy 5 TSLA`. Narrower rule: skip only a **sell** after a failed **buy** of that ticker. Recommendation: implement the literal rule for D-12 compliance, isolate it in one function so it is a one-line change.
+   - **RESOLVED (superseded by CONTEXT D-12, revised after research).** The rule is outcome-based, not same-ticker: skip only an action that became infeasible because an earlier action failed. Implemented as pure `runtime_skip` / `find_dependencies` in 03-03 and applied in 03-07; D-21 confirmation for dependent chains in 03-09.
 3. **Final `LLM_USE_RESPONSE_FORMAT` and `require_parameters` defaults** depend on the live spike (needs a human with a key).
+   - **RESOLVED-BY-PLAN: 03-15.** Defaults start as true/false (03-06); the human-gated spike in 03-15 applies the decision rule and updates them.
 4. **Exact litellm pin** (1.111.0 is newest, but only hours old; a version >= several days old and not 1.107.0 is prudent). Human decision at the verify checkpoint.
+   - **RESOLVED-BY-PLAN: 03-01.** Candidate = newest non-yanked release >= 7 days old outside the compromised set, previewed with `uv add --no-sync`, approved at a blocking-human checkpoint before install.
 
 ## Environment Availability
 
