@@ -124,8 +124,8 @@ Plans:
 
 **Wave 3** *(blocked on Wave 2 completion)*
 
-- [ ] 03-09-PLAN.md — ChatService: failure ladder, D-21 confirmation-only plan execution (daisy chain), D-11 outcome note, 40s turn time budget (CHAT-01..06)
-- [ ] 03-11-PLAN.md — Chat leaf components: action rows, bubbles, input, chips (AIUI-02, AIUI-04)
+- [x] 03-09-PLAN.md — ChatService: failure ladder, D-21 confirmation-only plan execution (daisy chain), D-11 outcome note, 40s turn time budget (CHAT-01..06)
+- [x] 03-11-PLAN.md — Chat leaf components: action rows, bubbles, input, chips (AIUI-02, AIUI-04)
 
 **Wave 4** *(blocked on Wave 3 completion)*
 
@@ -167,5 +167,5 @@ Plans:
 |-------|----------------|--------|-----------|
 | 1. Live Streaming Terminal | 9/9 | Complete    | 2026-11-24 |
 | 2. Trading & Portfolio | 10/10 | Complete    | 2026-11-25 |
-| 3. AI Chat Copilot | 7/15 | In Progress|  |
+| 3. AI Chat Copilot | 9/15 | In Progress|  |
 | 4. Packaging & E2E | 0/TBD | Not started | - |
