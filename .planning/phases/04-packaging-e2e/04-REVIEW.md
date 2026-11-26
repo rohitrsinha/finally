@@ -1,6 +1,6 @@
 ---
 phase: 04-packaging-e2e
-reviewed: 2026-11-26T00:00:00Z
+reviewed: 2026-11-26T18:45:00Z
 depth: standard
 files_reviewed: 23
 files_reviewed_list:
@@ -29,168 +29,103 @@ files_reviewed_list:
   - test/tsconfig.json
 findings:
   critical: 0
-  warning: 5
-  info: 7
-  total: 12
+  warning: 0
+  info: 10
+  total: 10
 status: issues_found
 ---
 
-# Phase 4: Code Review Report
+# Phase 4: Code Review Report (re-review after fixes)
 
-**Reviewed:** 2026-11-26T00:00:00Z
+**Reviewed:** 2026-11-26T18:45:00Z
 **Depth:** standard
 **Files Reviewed:** 23
-**Status:** issues_found
-
-## Summary
-
-I reviewed the Docker packaging (Dockerfile, .dockerignore, compose), the bash and PowerShell start/stop scripts, and the Playwright E2E harness (compose file, runner, config, specs, helpers, TCP proxy). I also checked them against the backend and frontend code they depend on: `backend/app/config.py` (DB_PATH/STATIC_DIR), `backend/app/llm/mock.py` (the mock regexes match the chat spec prompts), and the frontend test IDs (`Header.tsx`, `PriceCell.tsx`, `Sparkline.tsx`, `Heatmap.tsx`, `PnlPanel.tsx`/`PnlChart.tsx`, `ChatActionRow.tsx`, `ConnectionIndicator.tsx`).
-
-The core packaging is sound:
-- The env var names match `AppConfig.from_env`.
-- The fonts and `test/package-lock.json` are tracked, so `npm ci` and an offline font build work.
-- The Playwright image and `@playwright/test` versions match.
-- Ports bind to 127.0.0.1, which fits a no-auth app.
-- `.gitattributes` gives `.sh` files LF and `.ps1` files CRLF line endings.
-- The `.ps1` files are pure ASCII, so PowerShell 5.1 reads them correctly without a BOM.
-
-I could not prove any blocker. The findings are:
-- Two E2E assertions that pass without proving anything.
-- Argument quoting in the E2E runner.
-- Misleading or missing error reporting in the start scripts.
-- The image running as root.
+**Status:** issues_found (Info only)
 
 ## Narrative Findings (AI reviewer)
 
-## Warnings
+## Summary
 
-### WR-01: Two fresh-start assertions pass without proving streaming
+This re-review covers the packaging and E2E files after the WR-01 to WR-04 fixes (commits 27b2dcd, 03e0738, 41b3c33, d39b5a9). I focused on the changed areas and checked them for regressions.
 
-**File:** `test/e2e/01-fresh-start.spec.ts:16-21`
-**Issue:**
-- **Price check (lines 16-19):** `gotoLive` only waits for `connection-indicator[data-status=live]`. It does not wait for a price to render. `PriceCell` renders `fmtPrice(undefined)` (an em-dash placeholder) until the first SSE tick for that ticker arrives. If `first` is captured before then, it is the placeholder, and `.not.toBe(first)` passes on the first real price. The test never shows that the price changes over time.
-- **Sparkline check (line 21):** `Sparkline.tsx` always renders the `<svg data-testid="sparkline-AAPL">`, even with 0 points. So `toBeAttached()` is always true and says nothing about sparklines filling in.
+- **WR-01 (fresh-start spec):** Verified against `frontend/components/PriceCell.tsx:43`. `data-price` is omitted while `price === undefined`, so the `/\d/` wait captures a real SSE price before the change is asserted. `Sparkline.tsx:31` emits `data-points={count}`, so the `>= 2` poll proves the sparkline is filling. `Number(null)` gives 0, so a missing attribute keeps polling instead of passing. The fix is correct.
+- **WR-02 (argument passing):** `entrypoint: ["sh","-c","... exec npx playwright test \"$$@\"","sh"]` with `command: []` passes arguments from `docker compose run e2e "$@"` as `$1..$n`. `$$` is the correct Compose escape. Under `/bin/bash` 3.2.57 I confirmed two things: `"$@"` with zero arguments under `set -u` does not trip "unbound variable", and `$?` in the `else` branch of `if cmd` holds `cmd`'s exit status. The runner's exit-code handling is correct.
+- **WR-03 (error surfacing):** Both start scripts now report `.env` copy failures and `docker run` failures. PowerShell's `> $null` drops only stdout.
+- **WR-04 (health wait):** The 60s wall-clock deadline uses `SECONDS` (bash 3.2 compatible) and `Get-Date`. The container-exit check runs after each failed probe in both scripts.
+- **PowerShell parameter binding:** Checked in a `pwsh` container. Both `-Build` and `--build` bind to `$Build` correctly.
+- **D-05 (identical messages):** All user-facing messages are byte-identical across `start_mac.sh`/`start_windows.ps1` and `stop_mac.sh`/`stop_windows.ps1`. This includes the new `Could not create .env from .env.example; see the output above.` and `FinAlly container exited during startup; last log lines:`. The only difference is the usage line, which names each platform's own script. All four scripts are pure ASCII. `.gitattributes` gives CRLF for `.ps1` files on checkout, which Windows PowerShell 5.1 needs.
 
-**Fix:**
-```ts
-const price = page.getByTestId("price-AAPL");
-await expect(price).toHaveAttribute("data-price", /\d/);          // first real tick
-const first = await price.getAttribute("data-price");
-await expect.poll(() => price.getAttribute("data-price"), { timeout: 15_000 }).not.toBe(first);
-
-await expect
-  .poll(async () => Number(await page.getByTestId("sparkline-AAPL").getAttribute("data-points")), { timeout: 15_000 })
-  .toBeGreaterThanOrEqual(2);
-```
-
-### WR-02: PW_ARGS is word-split and glob-expanded inside the container
-
-**File:** `test/run_e2e.sh:5`, `test/docker-compose.test.yml:37,41`
-**Issue:**
-- `export PW_ARGS="$*"` flattens the arguments into one string.
-- The container runs `sh -c "... npx playwright test $$PW_ARGS"` with the variable unquoted, so the string is re-split on whitespace and glob-expanded.
-- A common call like `bash run_e2e.sh -g "fresh start"` becomes `-g fresh start`. Playwright then treats `start` as a file filter and runs the wrong tests or none.
-- Shell metacharacters in the arguments are also interpreted by the container shell.
-
-**Fix:** Pass the arguments through as a real argv instead of a flattened string. For example, have the runner call `docker compose run --rm e2e npx playwright test "$@"` after `up -d --wait server`. Or keep a fixed `command:` and pass arguments after the service name. As a stopgap, document that PW_ARGS must not contain spaces inside an argument.
-
-### WR-03: The Windows start script hides `docker run` errors but tells the user to "see the output above"
-
-**File:** `scripts/start_windows.ps1:71-74` (also `:36`)
-**Issue:**
-- `docker run ... *> $null` throws away stderr as well as stdout. When the run fails (bad `.env` syntax, name conflict, port bind error), the user only sees "docker run failed; see the output above.", and there is no output above.
-- The bash version redirects only stdout, so its message is accurate. The two platforms behave differently.
-- Line 36: `Copy-Item ".env.example" ".env"` is not checked. If the copy fails, a non-terminating error is printed and the script continues. It then reports a misleading `docker run --env-file .env` failure.
-
-**Fix:**
-```powershell
-docker run -d --name finally -v finally-data:/app/db -p 127.0.0.1:8000:8000 --env-file .env finally > $null
-if ($LASTEXITCODE -ne 0) { Write-Host "docker run failed; see the output above."; exit 1 }
-...
-Copy-Item ".env.example" ".env" -ErrorAction Stop
-```
-
-### WR-04: The health wait does not notice a crashed container and understates its timeout
-
-**File:** `scripts/start_mac.sh:61-73`, `scripts/start_windows.ps1:77-91`
-**Issue:**
-- If the container exits on startup (bad env, app import error, volume permission problem), the loop keeps polling for the whole wait.
-- Each iteration can take `--max-time 2` / `-TimeoutSec 2` plus a 1s sleep, so the real worst case is about 180s, not the "60s" the message prints.
-- Meanwhile the container is already dead and `docker logs finally` would show why.
-
-**Fix:** Inside the loop, check the container state and stop early with the logs. Report the real deadline.
-```bash
-if [ "$(docker inspect -f '{{.State.Running}}' finally 2>/dev/null)" != "true" ]; then
-  echo "FinAlly container exited during startup:" >&2; docker logs --tail 50 finally >&2; exit 1
-fi
-```
-(The PowerShell equivalent is `docker inspect -f '{{.State.Running}}' finally`.)
-
-### WR-05: The runtime image runs as root
-
-**File:** `Dockerfile:9-20`
-**Issue:**
-- There is no `USER` directive, so uvicorn, the LLM client, and the SQLite writer all run as root inside the container.
-- The app has no auth and auto-executes LLM-directed actions. Any future path or exec bug therefore runs with full container privileges.
-- The `finally-data` volume files are also created root-owned, which makes a later move to a non-root user a migration problem.
-
-**Fix:**
-```dockerfile
-RUN useradd --system --uid 10001 app && mkdir -p /app/db && chown -R app:app /app/db
-USER app
-```
-Named volumes take the ownership of the image directory on first mount. Existing root-owned volumes need a one-time `chown` (or an entrypoint that fixes ownership).
+I found no Critical or Warning issues. The remaining items are Info: robustness and maintainability notes, several carried over from the previous review because they are still present.
 
 ## Info
 
-### IN-01: The heatmap `data-sign` regex accepts values the frontend never emits
+### IN-01: Fail-fast check treats a failed `docker inspect` as "container exited"
+
+**File:** `scripts/start_mac.sh:74`, `scripts/start_windows.ps1:95-96`
+**Issue:** stderr is discarded, and anything other than `true` (including empty output when the Docker CLI or daemon briefly fails) is treated as a crash. A short Docker Desktop hiccup would print "container exited during startup" and exit 1 while the container is actually still starting. This is unlikely, and the message is followed by `docker logs`, so the user can still diagnose it.
+**Fix:** Only fail fast on a definite `false`:
+```bash
+state="$(docker inspect -f '{{.State.Running}}' finally 2>/dev/null || echo unknown)"
+if [ "$state" = "false" ]; then ...
+```
+Apply the same change in PowerShell (`if ("$running".Trim() -eq "false")`). The 60s deadline still covers the "unknown" case. Keep the messages identical.
+
+### IN-02: The runner's failure branch always says "server logs", even when the build failed
+
+**File:** `test/run_e2e.sh:13-17`
+**Issue:** If `up --build` fails at the image build stage, no server container exists. The runner prints "E2E server failed to start or become healthy; server logs:" followed by empty `compose logs` output. The build error is shown above it, so this is only cosmetic. There is also no `trap` for INT/TERM. Teardown relies on `docker compose` exiting normally (not by signal) when the user presses Ctrl-C, and on `--force-recreate` cleaning up on the next run.
+**Fix:** Optionally use `trap '"${compose[@]}" down -v --remove-orphans' EXIT` instead of the inline `down`, and word the message as "failed to build, start or become healthy".
+
+### IN-03: The E2E container writes root-owned reports into the bind-mounted `test/` directory
+
+**File:** `test/docker-compose.test.yml:37-38`
+**Issue:** The Playwright image runs as root and writes `test/test-results/` and `test/playwright-report/` through the `.:/work` bind mount. On Linux hosts (not Docker Desktop) these files are root-owned, and a later local `npx playwright test` fails with EACCES when it clears `test-results`. Both paths are gitignored, so only local use is affected.
+**Fix:** Add `user: "${UID:-1000}:${GID:-1000}"` and set `HOME=/tmp` for npm, or `chown` the outputs at the end of the entrypoint.
+
+### IN-04: The heatmap `data-sign` regex accepts values the frontend never emits (carried over)
 
 **File:** `test/e2e/04-portfolio-viz.spec.ts:16`
-**Issue:** `signOf` in `frontend/lib/format.ts:62` only returns `up | down | flat`. The regex also allows `gain|loss|neutral|positive|negative|zero`, so a contract change to any of those would go unnoticed.
-**Fix:** Use `/^(up|down|flat)$/`.
+**Issue:** The regex lists nine possible values. A future regression that emits, for example, "neutral" instead of the real sign vocabulary would still pass.
+**Fix:** Match only the values `Heatmap.tsx:110` actually produces (from `signOf`: `up|down|flat`).
 
-### IN-02: `afterAll` dereferences an undefined proxy if `beforeAll` fails
+### IN-05: `afterAll` dereferences an undefined proxy if `beforeAll` fails (carried over)
 
 **File:** `test/e2e/06-sse-reconnect.spec.ts:6,13-15`
-**Issue:** If `startProxy` rejects (for example, port 8001 is busy), `proxy` stays undefined. `proxy.close()` then throws a TypeError that hides the real error.
-**Fix:** Use `let proxy: Proxy | undefined;` and `await proxy?.close();` (and `proxy?.restore()` in `finally`).
+**Issue:** If `startProxy` rejects (for example, port 8001 is busy), `proxy` stays unassigned and `afterAll` throws a TypeError, which hides the real failure.
+**Fix:** `let proxy: Proxy | undefined;` and `await proxy?.close();`.
 
-### IN-03: The proxy port 8001 is hard-coded
+### IN-06: Proxy port 8001 is hard-coded (carried over)
 
 **File:** `test/e2e/06-sse-reconnect.spec.ts:10`
-**Issue:** This works inside the e2e container, but a host run (the default `BASE_URL=http://localhost:8000`) fails if 8001 is in use.
+**Issue:** Local (non-Docker) runs fail if anything is already on port 8001.
 **Fix:** Listen on port 0 and read `server.address().port` in `startProxy`.
 
-### IN-04: `readUsd` returns NaN when the header shows its error state
+### IN-07: `readUsd` returns NaN in the header error state (carried over)
 
 **File:** `test/e2e/helpers.ts:8-12`
-**Issue:** `Header.tsx` renders an em-dash with `data-loading="false"` when the portfolio fetch fails. `Number("—")` is `NaN`, so the comparisons fail with unclear messages.
-**Fix:** Assert `Number.isFinite(n)` with a clear message before returning.
+**Issue:** When the portfolio fetch fails, `data-loading` becomes "false" while the text is a placeholder, so `Number(...)` returns NaN. The trading spec's comparisons then fail with an unclear "NaN < 10000" message.
+**Fix:** `expect(Number.isFinite(n)).toBe(true)` inside `readUsd`, or wait for `/\$\d/` text first.
 
-### IN-05: The specs depend on order and on a fresh DB
+### IN-08: The specs depend on run order and on one shared fresh DB, and `forbidOnly` is not set (carried over plus new note)
 
-**File:** `test/playwright.config.ts:7-8`, `test/e2e/01-fresh-start.spec.ts:12-13`
-**Issue:** The config comment documents this, but `npm test` against a local dev server with an existing `db/finally.db` fails at the `$10,000.00` assertions.
-**Fix:** Add a note to `test/package.json`'s `test` script or the README that host runs need a fresh DB, or skip the cash assertions when `BASE_URL` is not the compose server.
+**File:** `test/playwright.config.ts:6-9`
+**Issue:** `01-fresh-start` asserts `$10,000.00`, and `05-chat` assumes PYPL was removed by `02`. Running a single later spec against a used DB, or reordering the files, breaks these assumptions. The e2e container also sets `CI=1`, but the config never uses it, so a stray `test.only` would silently cut the suite down to one test.
+**Fix:** Add `forbidOnly: !!process.env.CI`, and document the ordering dependency at the top of each spec that relies on it.
 
-### IN-06: `.dockerignore` only excludes the root `.env`
+### IN-09: `.dockerignore` and the compose wrapper (carried over)
 
-**File:** `.dockerignore:7`
-**Issue:** `frontend/.env.local` and similar files are copied by `COPY frontend/ ./` and can be baked into the static build if they hold `NEXT_PUBLIC_*` values.
-**Fix:** Add `**/.env` and `**/.env.*` (and re-include `!.env.example` if it is ever needed).
+**File:** `.dockerignore:7`, `docker-compose.yml:5-12`
+**Issue:** Only the root `.env` is excluded, so a `frontend/.env*` or `backend/.env*` added later would be copied into the build context. `docker compose up` reuses an existing `finally` image without rebuilding. It also conflicts by `container_name` with a container started by the start scripts. `env_file.required` needs Compose 2.24 or later.
+**Fix:** Use `**/.env` and `**/.env.*` together with `!.env.example`. Document `docker compose up --build`, and that the wrapper and the scripts are mutually exclusive.
 
-### IN-07: The compose wrapper can serve a stale image, and `env_file.required` needs a recent Compose
+### IN-10: The runtime image runs as root (accepted decision, not re-raised)
 
-**File:** `docker-compose.yml:5-12`
-**Issue:**
-- With both `build: .` and `image: finally` set, `docker compose up` reuses an existing `finally` image even after source changes, and does not rebuild.
-- The long-form `env_file` with `required: false` needs Docker Compose 2.24 or newer. Older versions reject the file.
-- `scripts/start_mac.sh` also assumes `curl` is installed without checking for it.
-
-**Fix:** Document `docker compose up --build`, and note the minimum Compose version in the file header.
+**File:** `Dockerfile:9-20`
+**Issue:** There is no `USER` directive. This is a recorded project decision (previous WR-05 was skipped): the user's existing `finally-data` volume is root-owned, so switching to non-root would break it. See `04-REVIEW-FIX.md`. Listed only for traceability.
+**Fix:** None now. If non-root is ever adopted, add a one-time `chown` migration step for `/app/db`.
 
 ---
 
-_Reviewed: 2026-11-26T00:00:00Z_
+_Reviewed: 2026-11-26T18:45:00Z_
 _Reviewer: Claude (gsd-code-reviewer)_
 _Depth: standard_
