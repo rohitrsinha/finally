@@ -31,7 +31,10 @@ if ! docker info >/dev/null 2>&1; then
 fi
 
 if [ ! -f .env ]; then
-  cp .env.example .env
+  if ! cp .env.example .env; then
+    echo "Could not create .env from .env.example; see the output above." >&2
+    exit 1
+  fi
   echo "No .env found; created .env from .env.example."
   echo "WARNING: AI chat needs a real OPENAI_API_KEY in .env (prices and trading work without it)."
 fi

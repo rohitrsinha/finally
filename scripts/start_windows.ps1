@@ -33,7 +33,13 @@ if ($LASTEXITCODE -ne 0) {
 }
 
 if (-not (Test-Path ".env")) {
-    Copy-Item ".env.example" ".env"
+    try {
+        Copy-Item ".env.example" ".env" -ErrorAction Stop
+    } catch {
+        Write-Host $_.Exception.Message
+        Write-Host "Could not create .env from .env.example; see the output above."
+        exit 1
+    }
     Write-Host "No .env found; created .env from .env.example."
     Write-Host "WARNING: AI chat needs a real OPENAI_API_KEY in .env (prices and trading work without it)."
 }
@@ -68,7 +74,7 @@ if ($portBusy) {
 }
 
 Write-Host "Starting FinAlly..."
-docker run -d --name finally -v finally-data:/app/db -p 127.0.0.1:8000:8000 --env-file .env finally *> $null
+docker run -d --name finally -v finally-data:/app/db -p 127.0.0.1:8000:8000 --env-file .env finally > $null
 if ($LASTEXITCODE -ne 0) {
     Write-Host "docker run failed; see the output above."
     exit 1
