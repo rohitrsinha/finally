@@ -29,13 +29,13 @@ FinAlly (Finance Ally) is a visually stunning, single-container AI trading works
 - ✓ LLM chat: LiteLLM → OpenAI `openai/gpt-4.1-mini` with structured output `{message, trades, watchlist_changes}`, auto-execution through the trade/watchlist services with validation errors reported inline, history in `chat_messages`; `LLM_MOCK=true` deterministic mock — Phase 3
 - ✓ Docked/collapsible AI chat panel (light markdown, inline action rows, suggestion chips, history restore, terminal refresh after actions); hidden tabs release their SSE connection so many-tab use stays LIVE — Phase 3
 
+- ✓ Single-container packaging: multi-stage Dockerfile (Node 22 → Python 3.12 + uv) with self-hosted fonts, HEALTHCHECK, `finally-data` volume persistence, optional `docker-compose.yml`; `.env.example` documents the three variables — Phase 4
+- ✓ Idempotent macOS/Linux start/stop scripts (build-if-missing or `--build`, replace container, health wait, browser open, missing-`.env` bootstrap, fail-fast on no Docker / busy port) — Phase 4
+- ✓ Playwright E2E suite (7 tests: fresh start, watchlist, buy/sell, heatmap + P&L chart, mocked chat trade inline, SSE reconnect via TCP proxy) run by `test/docker-compose.test.yml` with `LLM_MOCK=true`, blank keys, tmpfs DB — Phase 4
+
 ### Active
 
-- [ ] Next.js TypeScript static-export frontend with Tailwind dark theme: watchlist with price flashes + sparklines + daily change %, main chart for selected ticker, portfolio heatmap (treemap), P&L chart, positions table, trade bar, collapsible AI chat panel with inline action confirmations, header with live total value / cash / connection status dot
-- [ ] Multi-stage Dockerfile (Node 20 → Python 3.12 + uv), named volume for SQLite, optional docker-compose.yml
-- [ ] Start/stop scripts: `scripts/start_mac.sh`, `stop_mac.sh`, `start_windows.ps1`, `stop_windows.ps1` (idempotent)
-- [ ] Backend unit tests (portfolio, LLM parsing/validation, API routes) and frontend unit tests (rendering, flash, watchlist, calculations, chat)
-- [ ] Playwright E2E suite in `test/` with `docker-compose.test.yml`, run with `LLM_MOCK=true` (scenarios per PLAN.md §12)
+- [ ] Windows PowerShell start/stop scripts verified on a real Windows machine (OPS-04: scripts exist and pass pwsh 7 container parse/branch checks; Windows PowerShell 5.1 never run — tracked in `04-HUMAN-UAT.md`)
 
 ### Out of Scope
 
@@ -98,4 +98,4 @@ This document evolves at phase transitions and milestone boundaries.
 4. Update Context with current state
 
 ---
-*Last updated: 2026-11-25 after Phase 3 (AI Chat Copilot)*
+*Last updated: 2026-11-26 after Phase 4 (Packaging & E2E)*
