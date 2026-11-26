@@ -34,8 +34,10 @@ services:
     environment:
       BASE_URL: http://server:8000
       CI: "1"
-      PW_ARGS: ${PW_ARGS:-}
     volumes:
       - .:/work
       - /work/node_modules
-    command: ["sh", "-c", "npm ci --no-audit --no-fund && npx playwright test $$PW_ARGS"]
+    # Playwright args arrive as a real argv ("$$@"), so `run e2e -g "fresh start"` keeps
+    # "fresh start" as one argument (no word-splitting or globbing in the container shell).
+    entrypoint: ["sh", "-c", "npm ci --no-audit --no-fund && exec npx playwright test \"$$@\"", "sh"]
+    command: []
