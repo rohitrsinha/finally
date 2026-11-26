@@ -35,7 +35,9 @@ FinAlly (Finance Ally) is a visually stunning, single-container AI trading works
 
 ### Active
 
-- [ ] Windows PowerShell start/stop scripts verified on a real Windows machine (OPS-04: scripts exist and pass pwsh 7 container parse/branch checks; Windows PowerShell 5.1 never run — tracked in `04-HUMAN-UAT.md`)
+- [ ] Windows PowerShell start/stop scripts verified on a real Windows machine (OPS-04, carried over from v1.0 as a known gap: scripts exist and pass pwsh 7 container parse/branch checks; Windows PowerShell 5.1 never run — tracked in `04-HUMAN-UAT.md`)
+- [ ] v1.0 tech debt (from `milestones/v1.0-MILESTONE-AUDIT.md`): E2E assertion for the red OFFLINE state, non-root container user, cap on the main-chart series length, flaky `test_run_invokes_maintenance_under_lock`
+- [ ] Candidate v2 items (from v1.0 REQUIREMENTS): POL-01..06 terminal polish (ticker click prefills trade bar, shock-event flash, seeded day-change baseline, keyboard shortcuts, SIM/LIVE badge, quick-quantity buttons), AI-01 LLM self-correction after a failed trade, DEP-01 cloud deployment with a shared-token guard
 
 ### Out of Scope
 
@@ -49,7 +51,8 @@ FinAlly (Finance Ally) is a visually stunning, single-container AI trading works
 
 ## Context
 
-- **Brownfield:** Only `backend/app/market/` is implemented. `backend/app/{api,db,llm,services}/` are empty stub packages (stale `.pyc` only — clean before scaffolding). `frontend/` is empty. `test/` contains committed Playwright `node_modules`/report artifacts but no specs — should be untracked and replaced with a real `package.json` + specs.
+- **Current state (v1.0 shipped 2026-11-26):** Full PLAN.md spec built in 4 phases / 42 plans over 3 days. ~9.7k LOC Python (`backend/app/{market,db,api,services,llm}` + tests) and ~4.6k LOC TypeScript (`frontend/` Next.js static export + `test/e2e`). 538 backend tests, 269 frontend tests, 7 Playwright E2E tests. One Docker command (`scripts/start_mac.sh` or `docker run ... finally`) serves everything on port 8000.
+- **Known issues at v1.0 close:** OPS-04 unverified on real Windows; container runs as root; E2E does not assert the OFFLINE indicator state; a failed buy under Massive can leave a ticker tracked for up to 120s; one timing-flaky snapshot test.
 - **Codebase map:** `.planning/codebase/` (ARCHITECTURE, STACK, CONVENTIONS, CONCERNS, TESTING, STRUCTURE, INTEGRATIONS).
 - **Spec contract:** `planning/PLAN.md` is the locked contract. Market data details: `planning/MARKET_DATA_SUMMARY.md`, `planning/MARKET_DATA_DESIGN.md` (includes guidance on how watchlist/trade/portfolio routes should use the market layer).
 - **Market layer contracts to honor:** read prices only from `PriceCache` (never the source); always call `normalize_ticker()` on user/LLM tickers; use router factories, not module-level routers; one `PriceCache` instance created by the app; client must use `EventSource.addEventListener("prices", ...)` (named events, not `onmessage`).
@@ -72,13 +75,19 @@ FinAlly (Finance Ally) is a visually stunning, single-container AI trading works
 
 | Decision | Rationale | Outcome |
 |----------|-----------|---------|
-| Build the full PLAN.md spec in v1 (incl. E2E + Windows scripts) | User wants the complete capstone deliverable | — Pending |
-| PLAN.md is the locked contract; agents fill details within it | Avoid scope drift; spec is already detailed | — Pending |
-| "Done" = course demo ready (not production hardening or cloud) | Demo is the goal; cloud deploy is a stretch goal | — Pending |
-| Core value = smooth live price streaming / terminal feel | User priority when trade-offs arise | — Pending |
-| Real OpenAI key for demo; LLM_MOCK only for tests | Real AI behaviour is the demo; mock keeps tests deterministic | — Pending |
-| Switch LLM to OpenAI gpt-4.1-mini (2026-11-25) | User decision; removes OpenRouter dependency | — Adopted |
+| Build the full PLAN.md spec in v1 (incl. E2E + Windows scripts) | User wants the complete capstone deliverable | ✓ Good — shipped v1.0 (Windows scripts unverified on real Windows) |
+| PLAN.md is the locked contract; agents fill details within it | Avoid scope drift; spec is already detailed | ✓ Good — 6 small, recorded deviations only |
+| "Done" = course demo ready (not production hardening or cloud) | Demo is the goal; cloud deploy is a stretch goal | ✓ Good — kept scope tight; DEP-01 deferred |
+| Core value = smooth live price streaming / terminal feel | User priority when trade-offs arise | ✓ Good — batched cache, external store, per-row selectors |
+| Real OpenAI key for demo; LLM_MOCK only for tests | Real AI behaviour is the demo; mock keeps tests deterministic | ✓ Good — live round trip verified (03-15); E2E uses mock |
+| Switch LLM to OpenAI gpt-4.1-mini (2026-11-25) | User decision; removes OpenRouter dependency | ✓ Good — strict structured output 100% valid in live spike |
 | Reuse existing market data layer as-is | Complete, 155 tests, 99% coverage | ✓ Good |
+| Vertical MVP phases (each ships backend + frontend) | Working app from Phase 1; core value first | ✓ Good |
+| Tracked tickers = watchlist ∪ held positions | Held-but-unwatched tickers stay priced | ✓ Good |
+| Shared asyncio.Lock + one TradeService for manual and AI trades | One validation path; no races between chat and trade bar | ✓ Good |
+| Rounding against the user, $0.01 minimum trade value | Closed a free-shares hole (CR-01) | ✓ Good |
+| Node 22 build stage (PLAN.md says Node 20) | Vitest requires Node 22 | ✓ Good |
+| Docker build deferred from Phase 1 to Phase 4 | Network failures blocked builds | ⚠️ Revisit — worked, but left Phase 1 verification open until Phase 4 |
 
 ## Evolution
 
@@ -98,4 +107,4 @@ This document evolves at phase transitions and milestone boundaries.
 4. Update Context with current state
 
 ---
-*Last updated: 2026-11-26 after Phase 4 (Packaging & E2E)*
+*Last updated: 2026-11-26 after v1.0 milestone*

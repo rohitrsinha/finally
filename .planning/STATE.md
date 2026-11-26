@@ -2,10 +2,10 @@
 gsd_state_version: 1.0
 milestone: v1.0
 milestone_name: milestone
-status: milestone_complete
-stopped_at: Milestone complete (Phase 4 was final phase)
-last_updated: 2026-11-26T18:08:42.105Z
-last_activity: 2026-11-26
+status: Awaiting next milestone
+stopped_at: Phase 4 context gathered
+last_updated: "2026-11-26T20:44:07.061Z"
+last_activity: 2026-11-26 — Milestone v1.0 completed and archived
 progress:
   total_phases: 4
   completed_phases: 4
@@ -18,19 +18,17 @@ progress:
 
 ## Project Reference
 
-See: .planning/PROJECT.md (updated 2026-11-23)
+See: .planning/PROJECT.md (updated 2026-11-26)
 
 **Core value:** The live terminal feel: prices stream smoothly at ~500ms ticks with green/red flashes, progressively-filling sparklines, and a live-updating header, with no jank.
-**Current focus:** Milestone complete
+**Current focus:** Planning next milestone (v1.0 MVP shipped 2026-11-26)
 
 ## Current Position
 
-Phase: 4
-Plan: Not started
-Status: Milestone complete
-Last activity: 2026-11-26
-
-Progress: [██████████] 100%
+Phase: Milestone v1.0 complete
+Plan: —
+Status: Awaiting next milestone
+Last activity: 2026-11-26 — Milestone v1.0 completed and archived
 
 ## Performance Metrics
 
@@ -70,11 +68,8 @@ None yet.
 
 ### Blockers/Concerns
 
-- [Phase 3]: LLM provider switched to OpenAI gpt-4.1-mini (quick 261125-k0o); structured output unverified live until 03-15 spike runs with OPENAI_API_KEY
 - [Phase 2]: tests/services/test_snapshots.py::test_run_invokes_maintenance_under_lock is flaky (~50% fail, timing)
-- [Phase 1]: Confirm Lightweight Charts v5 and Tailwind v4 specifics in first frontend tasks
-- Phase 3 UAT-1 (major): chat panel overflows off-screen after collapse/expand instead of reflowing grid
-- Phase 3 UAT-2 (minor): user and assistant chat bubbles both left-aligned; user should be right-aligned
+- OPS-04: Windows start/stop scripts unverified on real Windows (carried from v1.0)
 
 ### Quick Tasks Completed
 
@@ -84,12 +79,22 @@ None yet.
 
 ## Deferred Items
 
+Items acknowledged and deferred at milestone close on 2026-11-26:
+
 | Category | Item | Status | Deferred At |
 |----------|------|--------|-------------|
-| *(none)* | | | |
+| quick_task | 261125-k0o-switch-llm-provider-from-openrouter-to-o | missing (work complete; SUMMARY lacks status frontmatter) | v1.0 close |
+| uat_gap | Phase 01 01-HUMAN-UAT.md | partial (0 pending; resolved by Phase 4 and 02-02) | v1.0 close |
+| uat_gap | Phase 04 04-HUMAN-UAT.md | partial (1 pending: OPS-04 Windows run) | v1.0 close |
+| verification_gap | Phase 01 01-VERIFICATION.md | human_needed (resolved in practice) | v1.0 close |
+| verification_gap | Phase 04 04-VERIFICATION.md | human_needed (OPS-04) | v1.0 close |
 
 ## Session Continuity
 
 Last session: 2026-11-26T17:45:45.777Z
 Stopped at: Phase 4 context gathered
 Resume file: None
+
+## Operator Next Steps
+
+- Start the next milestone with /gsd-new-milestone
