@@ -13,10 +13,20 @@ test("fresh start shows default watchlist, $10k and live prices", async ({ page 
   await expect(page.getByTestId("header-total-value")).toHaveText("$10,000.00");
   await expect(page.getByTestId("data-source-badge")).toBeVisible();
 
-  const first = await page.getByTestId("price-AAPL").textContent();
+  // data-price is only set once a real SSE tick has arrived (the placeholder has none),
+  // so capture the first real price before asserting that it changes.
+  const price = page.getByTestId("price-AAPL");
+  await expect(price).toHaveAttribute("data-price", /\d/, { timeout: 15_000 });
+  const first = await price.getAttribute("data-price");
   await expect
-    .poll(async () => page.getByTestId("price-AAPL").textContent(), { timeout: 15_000 })
+    .poll(async () => price.getAttribute("data-price"), { timeout: 15_000 })
     .not.toBe(first);
 
-  await expect(page.getByTestId("sparkline-AAPL")).toBeAttached({ timeout: 15_000 });
+  // The sparkline <svg> renders even with 0 points; require it to actually fill in.
+  await expect
+    .poll(
+      async () => Number(await page.getByTestId("sparkline-AAPL").getAttribute("data-points")),
+      { timeout: 15_000 },
+    )
+    .toBeGreaterThanOrEqual(2);
 });
