@@ -63,10 +63,18 @@ fi
 
 echo "Waiting for FinAlly to become healthy..."
 healthy=0
-for _ in $(seq 1 60); do
+# Wall-clock deadline so the "60s" below is accurate regardless of per-request timeouts.
+deadline=$((SECONDS + 60))
+while [ "$SECONDS" -lt "$deadline" ]; do
   if curl -fsS --max-time 2 http://127.0.0.1:8000/api/health >/dev/null 2>&1; then
     healthy=1
     break
+  fi
+  # Fail fast if the container already died (bad .env, app crash) instead of waiting it out.
+  if [ "$(docker inspect -f '{{.State.Running}}' finally 2>/dev/null)" != "true" ]; then
+    echo "FinAlly container exited during startup; last log lines:" >&2
+    docker logs --tail 50 finally >&2 || true
+    exit 1
   fi
   sleep 1
 done

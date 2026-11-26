@@ -82,14 +82,23 @@ if ($LASTEXITCODE -ne 0) {
 
 Write-Host "Waiting for FinAlly to become healthy..."
 $healthy = $false
-for ($i = 1; $i -le 60; $i++) {
+# Wall-clock deadline so the "60s" below is accurate regardless of per-request timeouts.
+$deadline = (Get-Date).AddSeconds(60)
+while ((Get-Date) -lt $deadline) {
     try {
         Invoke-RestMethod -Uri "http://127.0.0.1:8000/api/health" -TimeoutSec 2 | Out-Null
         $healthy = $true
         break
     } catch {
-        Start-Sleep -Seconds 1
     }
+    # Fail fast if the container already died (bad .env, app crash) instead of waiting it out.
+    $running = docker inspect -f '{{.State.Running}}' finally 2> $null
+    if ("$running".Trim() -ne "true") {
+        Write-Host "FinAlly container exited during startup; last log lines:"
+        docker logs --tail 50 finally
+        exit 1
+    }
+    Start-Sleep -Seconds 1
 }
 if (-not $healthy) {
     Write-Host "FinAlly did not become healthy within 60s; run: docker logs finally"
